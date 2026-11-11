@@ -76,9 +76,7 @@ def concentrations(F, T, P):
 
 
 if __name__ == "__main__":
-    """
-    Performs some small tests to make sure bugs are caught in advance and avoid a silent error later on.
-    """
+    # Performs some small tests to make sure bugs are caught in advance and avoid a silent error later on.
     T = 650.0
 
     assert np.allclose(k(T), [558, 109, 22.0], rtol=1e-2), "k(T) wrong"
