@@ -1,0 +1,47 @@
+import pytest
+import numpy as np
+from stream import Stream
+from units import pbr
+
+
+@pytest.fixture
+def a_inert_feed():
+    return Stream([25, 0, 0, 0, 0, 0, 0, 75], 600.0, 50e5)
+
+
+@pytest.fixture
+def rhs_state():
+    return np.array([20, 20, 2, 8, 48, 3, 0.5, 30, 600.0, 49e5])
+
+
+@pytest.fixture
+def rhs_expected():
+    return np.array(
+        [
+            -5.75418,  # dFA
+            -5.75204,  # dFB
+            5.58326,  # dFC
+            11.5084,  # dFD
+            -0.166640,  # dFE
+            0.166640,  # dFF
+            0.00213926,  # dFG
+            0,  # dFI
+            -19.2511,  # dTdW
+            -12.3514,  # dPdW
+        ]
+    )
+
+
+@pytest.fixture(scope="module")
+def feed():
+    return Stream([20, 20, 0, 0, 48, 0, 0, 30], 600.0, 50e5)
+
+
+@pytest.fixture(scope="module")
+def adiabatic_run(feed):
+    return pbr(feed, 100, "b", 0.9)
+
+
+@pytest.fixture()
+def inert():
+    return Stream([0, 0, 0, 0, 0, 0, 0, 100], 650.0, 50e5)

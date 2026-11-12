@@ -77,21 +77,3 @@ def concentrations(F, T, P):
     F_T = F.sum()
     y = F / F_T
     return (y * P / (R_J * T)) / 1000
-
-
-if __name__ == "__main__":
-    # Performs some small tests to make sure bugs are caught in advance and avoid a silent error later on.
-    T = 650.0
-
-    assert np.allclose(k(T), [558, 109, 22.0], rtol=1e-2), "k(T) wrong"
-    assert np.isclose(kc(T), 0.594, rtol=1e-2), "kc(T) wrong"
-    assert np.allclose(
-        delta_h(T), [26893, -74766, -39037], rtol=1e-2
-    ), "delta_h(T) wrong"
-
-    F = np.array([25, 0, 0, 0, 0, 0, 0, 75], dtype=float)
-    C = concentrations(F, 600.0, 50e5)
-    assert np.isclose(C[0], 0.2506, rtol=1e-3), "C_A wrong"
-    assert np.isclose(C.sum(), 1.0023, rtol=1e-3), "total concentration wrong"
-
-    print("All checks passed")
