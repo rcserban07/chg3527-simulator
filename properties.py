@@ -17,18 +17,22 @@ def cp(T):
     return CP_A + CP_B * T + CP_C * T**2 + CP_D * T**3  # J/(mol·K), all 8 species
 
 
+def cp_integral(T1, T2):
+    """Computes the integral of cp_i (J/mol) between two temperatures (T1, T2) and returns an array with 8 values (1 per species)"""
+    return (
+        CP_A * (T2 - T1)
+        + (CP_B / 2) * (T2**2 - T1**2)
+        + (CP_C / 3) * (T2**3 - T1**3)
+        + (CP_D / 4) * (T2**4 - T1**4)
+    )
+
+
 def delta_h(T):
     """
     Returns an array with the three enthalpy variations (one for each reaction) at a given temperature.
     Takes the temperature (K) as argument.
     """
-    return (
-        H_T_REF
-        + DCP_A * (T - T_REF)
-        + (DCP_B / 2) * (T**2 - T_REF**2)
-        + (DCP_C / 3) * (T**3 - T_REF**3)
-        + (DCP_D / 4) * (T**4 - T_REF**4)
-    )
+    return H_T_REF + NU @ cp_integral(T_REF, T)
 
 
 def k(T):
