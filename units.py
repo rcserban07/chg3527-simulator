@@ -12,6 +12,7 @@ from constants import (
     UTILITIES,
     COMPRESSOR_MAX_DP,
     PBR_MAX_P,
+    SPECIES,
 )
 from stream import Stream
 
@@ -237,3 +238,34 @@ def compressor(stream, P_out):
         )
     stream_out = Stream(stream.F, stream.T, P_out)
     return stream_out
+
+
+def separator(stream, species, recovery=0.99):
+    """
+    Separates a species (e.g. 'D') from the inlet stream with a default recovery of 99%. T and P unchanged.
+
+    Arguments:
+        stream: inlet stream (F, T, P)
+        species: the species that needs to be separated
+        recovery: separator recovery (0.99 by default)
+
+    Returns:
+        stream_out: the outlet stream with the small remainder of unseparated species
+        stream_separated: the separated stream with only the separated species
+
+    Raises:
+        ValueError if the species cannot be found in SPECIES
+        ValueError if the recovery is not between 0 and 1
+    """
+
+    if species not in SPECIES:
+        raise ValueError(f"Unknown species {species}")
+    if not 0 <= recovery <= 1:
+        raise ValueError(f"Recovery {recovery} must be between 0 and 1")
+
+    position = SPECIES.index(species)
+    stream_separated = Stream(np.zeros(8), stream.T, stream.P)
+    stream_separated.F[position] = stream.F[position] * recovery
+    stream_out = Stream(stream.F - stream_separated.F, stream.T, stream.P)
+
+    return stream_out, stream_separated

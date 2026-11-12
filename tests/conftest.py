@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
 from stream import Stream
-from units import pbr
+from units import pbr, separator
 
 
 @pytest.fixture
@@ -45,3 +45,12 @@ def adiabatic_run(feed):
 @pytest.fixture()
 def inert():
     return Stream([0, 0, 0, 0, 0, 0, 0, 100], 650.0, 50e5)
+
+
+@pytest.fixture
+def separation_of_A(adiabatic_run):
+    """Separates A from the reactor outlet; the inlet copy is taken before the call."""
+    inlet = adiabatic_run[0]
+    inlet_copy = inlet.copy()
+    stream_out, stream_separated = separator(inlet, "A")
+    return inlet, inlet_copy, stream_out, stream_separated

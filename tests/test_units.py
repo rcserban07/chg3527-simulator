@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from units import iI, iD, rhs, pbr, heat_exchanger, compressor
+from units import iA, iI, iD, rhs, pbr, heat_exchanger, compressor, separator
 from stream import Stream
 
 LABELS = ["dFA", "dFB", "dFC", "dFD", "dFE", "dFF", "dFG", "dFI", "dTdW", "dPdW"]
@@ -123,3 +123,42 @@ def test_compressor_rejects_negative_dP(feed):
 def test_compressor_rejects_reactor_overpressure(feed):
     with pytest.raises(ValueError, match="Reactor"):
         compressor(Stream(feed.F, feed.T, 48e5), 52e5)
+
+
+def test_separator_split(separation_of_A):
+    inlet, _, stream_out, stream_separated = separation_of_A
+    expected = np.zeros(8)
+    expected[iA] = 0.99 * inlet.F[iA]
+    assert stream_separated.F == pytest.approx(expected)
+    assert stream_out.F[iA] == pytest.approx(0.01 * inlet.F[iA])
+
+
+def test_separator_conserves_flows(separation_of_A):
+    inlet, _, stream_out, stream_separated = separation_of_A
+    assert stream_out.F + stream_separated.F == pytest.approx(inlet.F)
+
+
+def test_separator_keeps_T_and_P(separation_of_A):
+    inlet, _, stream_out, stream_separated = separation_of_A
+    assert stream_separated.T == stream_out.T == inlet.T
+    assert stream_separated.P == stream_out.P == inlet.P
+
+
+def test_separator_leaves_inlet_unchanged(separation_of_A):
+    inlet, inlet_copy, _, _ = separation_of_A
+    assert inlet.F == pytest.approx(inlet_copy.F)
+    assert inlet.T == inlet_copy.T and inlet.P == inlet_copy.P
+
+
+def test_separator_raises_error_unknown_species(adiabatic_run):
+    inlet = adiabatic_run[0]
+    with pytest.raises(ValueError, match="Unknown species"):
+        separator(inlet, "Z")
+
+
+def test_separator_raises_error_wrong_recovery(adiabatic_run):
+    inlet = adiabatic_run[0]
+    with pytest.raises(ValueError, match="Recovery"):
+        separator(inlet, "A", 5)
+    with pytest.raises(ValueError, match="Recovery"):
+        separator(inlet, "A", -0.1)
