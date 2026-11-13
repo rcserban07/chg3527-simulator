@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from units import iA, iI, iD, rhs, pbr, heat_exchanger, compressor, separator
+from units import iA, iI, iD, rhs, pbr, heat_exchanger, compressor, separator, mixer
 from stream import Stream
 
 LABELS = ["dFA", "dFB", "dFC", "dFD", "dFE", "dFF", "dFG", "dFI", "dTdW", "dPdW"]
@@ -162,3 +162,43 @@ def test_separator_raises_error_wrong_recovery(adiabatic_run):
         separator(inlet, "A", 5)
     with pytest.raises(ValueError, match="Recovery"):
         separator(inlet, "A", -0.1)
+
+
+def test_mixer_gives_correct_T_out(inert, flow_E_at_300K):
+    stream_out = mixer(inert, flow_E_at_300K)
+    assert stream_out.T == pytest.approx(533.108, rel=1e-5)
+    assert mixer(flow_E_at_300K, inert).T == pytest.approx(533.108, rel=1e-5)
+
+
+def test_mixer_flows_add(inert, flow_E_at_300K):
+    stream_out = mixer(inert, flow_E_at_300K)
+    assert stream_out.F == pytest.approx(inert.F + flow_E_at_300K.F)
+
+
+def test_mixer_equal_stream_temperatures(inert, flow_E_at_300K):
+    inert.T = 300
+    stream_out = mixer(inert, flow_E_at_300K)
+    assert stream_out.T == 300
+
+
+def test_mixer_pressure_unchanged(inert, flow_E_at_300K):
+    inert.P = 40e5
+    stream_out = mixer(inert, flow_E_at_300K)
+    assert stream_out.P == 40e5
+
+
+def test_mixer_rejects_low_pressure_added(inert, flow_E_at_300K):
+    flow_E_at_300K.P = 40e5
+    with pytest.raises(ValueError, match="below"):
+        mixer(inert, flow_E_at_300K)
+
+
+def test_mixer_inlets_unchanged(inert, flow_E_at_300K):
+    inert_copy = inert.copy()
+    flow_E_at_300K_copy = flow_E_at_300K.copy()
+    mixer(inert, flow_E_at_300K)
+    assert inert.F == pytest.approx(inert_copy.F) and flow_E_at_300K.F == pytest.approx(
+        flow_E_at_300K_copy.F
+    )
+    assert inert.T == inert_copy.T and flow_E_at_300K.T == flow_E_at_300K_copy.T
+    assert inert.P == inert_copy.P and flow_E_at_300K.P == flow_E_at_300K_copy.P

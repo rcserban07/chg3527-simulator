@@ -47,6 +47,11 @@ def inert():
     return Stream([0, 0, 0, 0, 0, 0, 0, 100], 650.0, 50e5)
 
 
+@pytest.fixture()
+def flow_E_at_300K():
+    return Stream([0, 0, 0, 0, 50, 0, 0, 0], 300.0, 50e5)
+
+
 @pytest.fixture
 def separation_of_A(adiabatic_run):
     """Separates A from the reactor outlet; the inlet copy is taken before the call."""

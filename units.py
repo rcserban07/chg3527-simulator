@@ -1,5 +1,6 @@
 import numpy as np
 from scipy.integrate import solve_ivp
+from scipy.optimize import brentq
 
 from properties import concentrations, k, kc, delta_h, cp, cp_integral
 from constants import (
@@ -269,3 +270,60 @@ def separator(stream, species, recovery=0.99):
     stream_out = Stream(stream.F - stream_separated.F, stream.T, stream.P)
 
     return stream_out, stream_separated
+
+
+def _mixer_energy_balance(T_out, stream, added):
+    """
+    Helper function that sets the system as adiabatic (Q_1 + Q_2 = 0).
+    Used in the mixer function to find the outlet temperature
+
+    Arguments:
+        T_out: outlet temperature in K (unknown)
+        stream: main stream (F, T, P)
+        added: added stream (F, T, P)
+
+    Returns:
+        the residual (the heat gained minus the heat lost), which is zero only at the correct T_out
+    """
+    return stream.F @ cp_integral(stream.T, T_out) + added.F @ cp_integral(
+        added.T, T_out
+    )
+
+
+def mixer(stream, added):
+    """
+    Computes and returns the outlet stream after mixing.
+
+    Assumptions:
+        - no reaction
+        - no noticeable pressure change (P_out = P of the main stream)
+        - adiabatic (difference in stream temperatures will modify the outlet stream temperature)
+
+    Arguments:
+        stream: main stream (F, T, P)
+        added: external stream added to the main stream (F, T, P)
+
+    Returns:
+        stream_out: the outlet stream after mixing
+
+    Raises:
+        ValueError if the added stream is at lower pressure than the main stream (physically impossible)
+    """
+    if added.P < stream.P:
+        raise ValueError(
+            f"Added stream at {added.P/1e5:.2f} bar is below the main stream ({stream.P/1e5:.2f} bar)"
+        )
+    flow_out = stream.F + added.F
+
+    if stream.T == added.T:
+        outlet_temperature = stream.T
+    else:
+        outlet_temperature = brentq(
+            _mixer_energy_balance,
+            min(stream.T, added.T),
+            max(stream.T, added.T),
+            args=(stream, added),
+        )
+    stream_out = Stream(flow_out, outlet_temperature, stream.P)
+
+    return stream_out
