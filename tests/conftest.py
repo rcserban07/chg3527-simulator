@@ -59,3 +59,28 @@ def separation_of_A(adiabatic_run):
     inlet_copy = inlet.copy()
     stream_out, stream_separated = separator(inlet, "A")
     return inlet, inlet_copy, stream_out, stream_separated
+
+
+@pytest.fixture
+def pbr_settings():
+    return {"W": 100, "catalyst": "b", "D": 0.9}
+
+
+@pytest.fixture
+def hx_settings():
+    return {"T_out": 500.0, "utility": "cooling_water"}
+
+
+@pytest.fixture
+def compressor_settings():
+    return {"P_out": 50e5}
+
+
+@pytest.fixture
+def separator_settings():
+    return {"species": "E", "recovery": 0.99}
+
+
+@pytest.fixture
+def mixer_settings():
+    return {"added": Stream([0, 0, 0, 0, 0, 0, 0, 100], 650.0, 50e5)}

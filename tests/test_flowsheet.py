@@ -1,0 +1,115 @@
+import pytest
+from units import pbr, heat_exchanger, compressor, separator, mixer
+from flowsheet import (
+    _run_pbr,
+    _run_hx,
+    _run_compressor,
+    _run_separator,
+    _run_mixer,
+    run_flowsheet,
+)
+from flowsheet import ADAPTERS
+from stream import Stream
+
+
+def test_run_pbr_flags_limit_hit(feed, pbr_settings):
+    _, info = _run_pbr(feed, pbr_settings)
+    assert info["hit_limit"]
+    assert info["W_used"] == pytest.approx(17.357, rel=1e-3)
+
+
+def test_run_pbr_no_limit_uses_requested_W(feed, pbr_settings):
+    short = {**pbr_settings, "W": 10}
+    _, info = _run_pbr(feed, short)
+    assert not info["hit_limit"]
+    assert info["W_used"] == pytest.approx(10)
+
+
+def test_run_pbr_matches_direct_pbr(feed, pbr_settings):
+    stream_pbr, _, _ = pbr(feed, **pbr_settings)
+    stream_run_fs, _ = _run_pbr(feed, pbr_settings)
+    assert stream_pbr.F == pytest.approx(stream_run_fs.F)
+    assert stream_pbr.T == stream_run_fs.T and stream_pbr.P == stream_run_fs.P
+
+
+def test_run_hx_matches_direct_hx(feed, hx_settings):
+    stream_hx, Q_direct = heat_exchanger(feed, **hx_settings)
+    stream_run_fs, info = _run_hx(feed, hx_settings)
+    assert stream_hx.F == pytest.approx(stream_run_fs.F)
+    assert stream_hx.T == stream_run_fs.T and stream_hx.P == stream_run_fs.P
+    assert info["Q"] == pytest.approx(Q_direct)
+
+
+def test_run_compressor_matches_direct_compressor(feed, compressor_settings):
+    new_feed = Stream(feed.F, feed.T, 47e5)
+    stream_compressor = compressor(new_feed, **compressor_settings)
+    stream_run_fs, _ = _run_compressor(new_feed, compressor_settings)
+    assert stream_compressor.F == pytest.approx(stream_run_fs.F)
+    assert (
+        stream_compressor.T == stream_run_fs.T
+        and stream_compressor.P == stream_run_fs.P
+    )
+
+
+def test_run_separator_matches_direct_separator(feed, separator_settings):
+    stream_separator, separated_direct = separator(feed, **separator_settings)
+    stream_run_fs, info = _run_separator(feed, separator_settings)
+    assert stream_separator.F == pytest.approx(stream_run_fs.F)
+    assert (
+        stream_separator.T == stream_run_fs.T and stream_separator.P == stream_run_fs.P
+    )
+    assert info["separated"].F == pytest.approx(separated_direct.F)
+
+
+def test_run_mixer_matches_direct_mixer(feed, mixer_settings):
+    stream_mixer = mixer(feed, **mixer_settings)
+    stream_run_fs, _ = _run_mixer(feed, mixer_settings)
+    assert stream_mixer.F == pytest.approx(stream_run_fs.F)
+    assert stream_mixer.T == stream_run_fs.T and stream_mixer.P == stream_run_fs.P
+
+
+def test_run_flowsheet_single_pbr_matches_adapter(feed, pbr_settings):
+    steps = [("pbr", pbr_settings)]
+    out = run_flowsheet(feed, steps)
+    stream_out_direct, _ = ADAPTERS["pbr"](feed, pbr_settings)
+    assert out.product.F == pytest.approx(stream_out_direct.F)
+    assert out.product.T == stream_out_direct.T and out.product.P == stream_out_direct.P
+
+
+def test_run_flowsheet_chains_outlet_to_next_inlet(feed, pbr_settings, hx_settings):
+    steps = [("pbr", pbr_settings), ("hx", hx_settings)]
+    out = run_flowsheet(feed, steps)
+    pbr_record = out.records[0]
+    hx_record = out.records[1]
+    assert pbr_record["outlet"].F == pytest.approx(hx_record["inlet"].F)
+    assert (
+        pbr_record["outlet"].T == hx_record["inlet"].T
+        and pbr_record["outlet"].P == hx_record["inlet"].P
+    )
+
+
+def test_run_flowsheet_records_every_step(feed, pbr_settings, hx_settings):
+    steps = [("pbr", pbr_settings), ("hx", hx_settings)]
+    out = run_flowsheet(feed, steps)
+    assert len(out.records) == len(steps)
+    for i in range(len(steps)):
+        assert steps[i][0] == out.records[i]["name"]
+
+
+def test_run_flowsheet_collects_separated_streams(feed, separator_settings):
+    steps = [("separator", separator_settings)]
+    out = run_flowsheet(feed, steps)
+    assert len(out.separated) == 1
+
+
+def test_run_flowsheet_rejects_unknown_unit(feed, pbr_settings):
+    steps = [("PBR", pbr_settings)]
+    with pytest.raises(ValueError, match="Unknown unit"):
+        run_flowsheet(feed, steps)
+
+
+def test_run_flowsheet_empty_steps_returns_feed(feed):
+    steps = []
+    out = run_flowsheet(feed, steps)
+    assert out.product.F == pytest.approx(feed.F)
+    assert out.product.T == feed.T and out.product.P == feed.P

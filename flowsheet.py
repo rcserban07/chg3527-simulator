@@ -1,0 +1,125 @@
+from dataclasses import dataclass
+from units import pbr, heat_exchanger, compressor, separator, mixer
+from stream import Stream
+
+
+def _run_pbr(stream, settings):
+    """
+    Runs pbr() and stores its result in a convenient format (dict)
+
+    info contains:
+        - sol: the solver result (profiles);
+        - W_limit: W in kg where T reached 650 K, or None;
+        - hit_limit: True if the bed stopped at the limit;
+        - W_used: catalyst mass actually used (kg), i.e. W_limit if stopped, else the requested W.
+    """
+    stream_out, sol, W_limit = pbr(stream, **settings)
+
+    hit_limit = W_limit is not None
+
+    W_used = W_limit if hit_limit else settings["W"]
+
+    info = {"sol": sol, "W_limit": W_limit, "hit_limit": hit_limit, "W_used": W_used}
+
+    return stream_out, info
+
+
+def _run_hx(stream, settings):
+    """Runs heat_exchanger(); info = {"Q": heat duty in W (> 0 if the stream is heated)}."""
+    stream_out, Q = heat_exchanger(stream, **settings)
+    info = {"Q": Q}
+
+    return stream_out, info
+
+
+def _run_compressor(stream, settings):
+    """Runs compressor(); info is empty (no extra outputs)."""
+    stream_out = compressor(stream, **settings)
+    info = {}
+
+    return stream_out, info
+
+
+def _run_separator(stream, settings):
+    """Runs separator(); info = {"separated": the Stream removed by the separator}."""
+    stream_out, separated = separator(stream, **settings)
+    info = {"separated": separated}
+
+    return stream_out, info
+
+
+def _run_mixer(stream, settings):
+    """Runs mixer(); info is empty (the added stream is in settings["added"])."""
+    stream_out = mixer(stream, **settings)
+    info = {}
+
+    return stream_out, info
+
+
+@dataclass
+class FlowsheetResult:
+    """
+    Result of running a flowsheet (one train).
+
+    Attributes:
+        product: final Stream after the last step
+        records: one dict per step, in order, with keys "name", "settings", "inlet", "outlet", "info"
+        separated: Streams removed by separators, in order (for product sales)
+    """
+
+    product: Stream
+    records: list
+    separated: list
+
+
+ADAPTERS = {
+    "pbr": _run_pbr,
+    "hx": _run_hx,
+    "compressor": _run_compressor,
+    "separator": _run_separator,
+    "mixer": _run_mixer,
+}
+
+
+def run_flowsheet(feed, steps):
+    """
+    Runs a sequence of units, passing each outlet to the next step.
+
+    Arguments:
+        feed: inlet Stream of the flowsheet
+        steps: list of (name, settings) pairs, e.g. ("pbr", {"W": 15, "catalyst": "b", "D": 0.9});
+               name is a key of ADAPTERS, settings are passed to that unit as keyword arguments
+
+    Returns:
+        FlowsheetResult
+
+    Raises:
+        ValueError if a step name is not a known unit
+    """
+
+    stream = feed
+    records = []
+    separated = []
+
+    for name, settings in steps:
+        if name not in ADAPTERS:
+            raise ValueError(f"Unknown unit '{name}'. Must be one of {list(ADAPTERS)}")
+
+        stream_out, info = ADAPTERS[name](stream, settings)
+
+        step_record = {
+            "name": name,
+            "settings": settings,
+            "inlet": stream,
+            "outlet": stream_out,
+            "info": info,
+        }
+
+        records.append(step_record)
+
+        if "separated" in info:
+            separated.append(info["separated"])
+
+        stream = stream_out
+
+    return FlowsheetResult(stream, records, separated)

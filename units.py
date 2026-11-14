@@ -203,7 +203,7 @@ def heat_exchanger(stream, T_out, utility="cooling_water"):
                 f"{utility} can only cool to ≥ {util['T_max'] + 5:.1f} K; requested {T_out:.1f} K"
             )
     stream_out = Stream(stream.F, T_out, stream.P)
-    return (stream_out, Q)
+    return stream_out, Q
 
 
 def compressor(stream, P_out):
