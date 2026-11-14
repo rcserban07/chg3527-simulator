@@ -2,6 +2,7 @@ import pytest
 import numpy as np
 from stream import Stream
 from units import pbr, separator
+from flowsheet import run_flowsheet
 
 
 @pytest.fixture
@@ -84,3 +85,8 @@ def separator_settings():
 @pytest.fixture
 def mixer_settings():
     return {"added": Stream([0, 0, 0, 0, 0, 0, 0, 100], 650.0, 50e5)}
+
+
+@pytest.fixture
+def constraints_test_run(feed, pbr_settings):
+    return run_flowsheet(feed, [("pbr", pbr_settings)])

@@ -97,7 +97,7 @@ def run_flowsheet(feed, steps):
         ValueError if a step name is not a known unit
     """
 
-    stream = feed
+    stream = feed.copy()
     records = []
     separated = []
 

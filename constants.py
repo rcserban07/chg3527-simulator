@@ -95,6 +95,7 @@ F_TARGET = (
     50_000e3 / M[SPECIES.index("F")] / (OPERATING_HOURS_PER_YEAR * 3600)
 )  # 50,000 t/yr → mol/s ≈ 34.41
 I_MIN = 0.12  # minimum fraction of inert needed to be present for safety reasons
+C_MAX_FRACTION = 0.01  # maximum fraction of C at the outlet of the last packed bed
 
 # =====================================================================================
 
