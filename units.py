@@ -20,7 +20,7 @@ from stream import Stream
 iA, iB, iC, iD, iE, iF, iG, iI = range(8)
 
 
-def rhs(W, y, catalyst, D, U, Ta, membrane):
+def rhs(W, y, catalyst, D, U, Ta, membrane, isothermal=False):
     """
     Computes and returns the derivatives dy/dW at a given point in the bed.
 
@@ -32,6 +32,7 @@ def rhs(W, y, catalyst, D, U, Ta, membrane):
         U: the heat transfer coefficient between the reactor and the jacket (W/(m²·K))
         Ta: the temperature of the cooling fluid (K)
         membrane: whether it has a membrane (membrane=True) or not (membrane=False)
+        isothermal: the ideal case that assumes perfect cooling. If True, dT/dW = 0
 
     Returns:
         the derivatives dy/dW (the rate of change per kg of catalyst)
@@ -78,7 +79,11 @@ def rhs(W, y, catalyst, D, U, Ta, membrane):
     )
     total_cp_flow_rate = F @ heat_capacities
 
-    dTdW = (exchange_with_jacket + heat_reactions) / total_cp_flow_rate
+    dTdW = (
+        0
+        if isothermal
+        else (exchange_with_jacket + heat_reactions) / total_cp_flow_rate
+    )
 
     A_c = np.pi * D**2 / 4
     G = (F @ M) / A_c
@@ -109,7 +114,7 @@ too_hot.terminal = True  # stops integrating once too_hot reaches 0
 too_hot.direction = 1
 
 
-def pbr(stream_in, W, catalyst, D, U=0.0, Ta=300.0, membrane=False):
+def pbr(stream_in, W, catalyst, D, U=0.0, Ta=300.0, membrane=False, isothermal=False):
     """
     Integrates the governing equations (to find the molar flow rates, the temperature, and the pressure) from W = 0 to W = W kg
 
@@ -121,6 +126,8 @@ def pbr(stream_in, W, catalyst, D, U=0.0, Ta=300.0, membrane=False):
         U: the heat transfer coefficient between the reactor and the jacket (W/(m²·K))
         Ta: the temperature of the cooling fluid (K)
         membrane: whether it has a membrane (membrane=True) or not (membrane=False)
+        isothermal: the ideal case that assumes perfect cooling. False by default.
+
 
     Returns:
         stream_out: the outlet Stream object containing F, T, and P of the resulting stream (the original stream_in is left unchanged)
@@ -146,10 +153,10 @@ def pbr(stream_in, W, catalyst, D, U=0.0, Ta=300.0, membrane=False):
         (0, W),  # from W = 0 to W = W (kg of catalyst)
         y0,  # initial state (10 values)
         method="LSODA",  # automatically adjusts for stiffness
-        args=(catalyst, D, U, Ta, membrane),
+        args=(catalyst, D, U, Ta, membrane, isothermal),
         # linearly spaced W values (where solve_ivp stores the profile)
         t_eval=np.linspace(0, W, 200),
-        events=too_hot,
+        events=None if isothermal else too_hot,
     )
 
     # 3. fail check

@@ -69,6 +69,18 @@ def test_pbr_rejects_too_hot_inlet(feed):
         pbr(Stream(feed.F, 660.0, feed.P), 10, "b", 0.9)
 
 
+def test_pbr_isothermal(feed):
+    _, sol_isothermal, _ = pbr(feed, 10, "b", 0.9, isothermal=True)
+    assert sol_isothermal.y[8] == pytest.approx(feed.T)
+
+
+def test_pbr_isothermal_at_limit_runs_full_bed(feed):
+    feed.T = 650.0
+    _, sol, W_limit = pbr(feed, 10, "b", 0.9, isothermal=True)
+    assert sol.t[-1] == 10
+    assert W_limit is None
+
+
 def test_hx_cooling_limitation(feed):
     with pytest.raises(ValueError):
         heat_exchanger(Stream(feed.F, 650.0, feed.P), 300.0, "cooling_water")
