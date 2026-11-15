@@ -1,6 +1,7 @@
 import pytest
-from economics import capital_cost
+from economics import capital_cost, annual_economics
 from flowsheet import run_flowsheet
+from stream import Stream
 
 
 def test_capital_catalyst_uses_W_used(flowsheet_test_run):
@@ -49,3 +50,67 @@ def test_capital_membrane_area_from_bed_volume(feed, pbr_settings):
     run = run_flowsheet(feed, [("pbr", {**pbr_settings, "membrane": True, "W": 5})])
     costs = capital_cost(run)
     assert costs["membranes"] == pytest.approx(49.405, rel=1e-3)
+
+
+def test_annual_no_separator_no_revenue(flowsheet_test_run, feed):
+    annual_data = annual_economics(flowsheet_test_run, feed)
+    assert annual_data["revenue"] == pytest.approx(0.0)
+
+
+def test_annual_raw_materials_from_feed(flowsheet_test_run, feed):
+    annual_data = annual_economics(flowsheet_test_run, feed)
+    assert annual_data["raw_materials"] == pytest.approx(138_094_378, rel=1e-6)
+
+
+def test_annual_raw_materials_include_mixer_added(feed, pbr_settings):
+    added_stream = Stream([0, 0, 0, 0, 10, 0, 0, 0], 600.0, 50e5)
+    mixer_settings = {"added": added_stream}
+    steps = [("pbr", pbr_settings), ("mixer", mixer_settings)]
+    run = run_flowsheet(feed, steps)
+    annual_data = annual_economics(run, feed)
+    assert annual_data["raw_materials"] == pytest.approx(
+        138_094_378 + 5_086_126, rel=1e-6
+    )
+
+
+def test_annual_revenue_from_separated_F(
+    feed, pbr_settings, economic_separator_settings
+):
+    steps = [("pbr", pbr_settings), ("separator", economic_separator_settings)]
+    run = run_flowsheet(feed, steps)
+    annual_data = annual_economics(run, feed)
+    assert annual_data["revenue"] == pytest.approx(215_387_301, rel=1e-6)
+
+
+def test_annual_C_disposal_counts_all_streams(
+    feed, pbr_settings, economic_separator_settings
+):
+    steps = [("pbr", pbr_settings), ("separator", economic_separator_settings)]
+    run = run_flowsheet(feed, steps)
+    annual_data = annual_economics(run, feed)
+    assert annual_data["C_disposal"] == pytest.approx(22_113_781, rel=1e-6)
+    assert annual_data["C_kg_per_yr"] == pytest.approx(8_845_512, rel=1e-6)
+
+
+def test_annual_profit_is_revenue_minus_costs(
+    feed, pbr_settings, economic_separator_settings
+):
+    steps = [("pbr", pbr_settings), ("separator", economic_separator_settings)]
+    run = run_flowsheet(feed, steps)
+    annual_data = annual_economics(run, feed)
+    assert annual_data["profit"] == pytest.approx(55_179_142, rel=1e-6)
+
+
+def test_annual_scales_with_trains(feed, pbr_settings, economic_separator_settings):
+    steps = [("pbr", pbr_settings), ("separator", economic_separator_settings)]
+    run = run_flowsheet(feed, steps)
+    annual_data_single_train = annual_economics(run, feed)
+    annual_data_three_trains = annual_economics(run, feed, 3)
+    assert annual_data_single_train["profit"] * 3 == pytest.approx(
+        annual_data_three_trains["profit"], rel=1e-6
+    )
+
+
+def test_annual_E_lost_counts_unreacted_E(flowsheet_test_run, feed):
+    annual_data = annual_economics(flowsheet_test_run, feed)
+    assert annual_data["E_lost_kg_per_yr"] == pytest.approx(2_416_979, rel=1e-6)

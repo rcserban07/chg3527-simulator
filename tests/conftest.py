@@ -90,3 +90,8 @@ def mixer_settings():
 @pytest.fixture
 def flowsheet_test_run(feed, pbr_settings):
     return run_flowsheet(feed, [("pbr", pbr_settings)])
+
+
+@pytest.fixture
+def economic_separator_settings():
+    return {"species": "F", "recovery": 0.99}
