@@ -88,5 +88,5 @@ def mixer_settings():
 
 
 @pytest.fixture
-def constraints_test_run(feed, pbr_settings):
+def flowsheet_test_run(feed, pbr_settings):
     return run_flowsheet(feed, [("pbr", pbr_settings)])

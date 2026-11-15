@@ -102,6 +102,7 @@ C_MAX_FRACTION = 0.01  # maximum fraction of C at the outlet of the last packed 
 # Equipment
 # PBR (same cost, diameters, and constraints as PFR)
 PBR_COST_PER_M3 = 8000.0  # $/m^3
+JACKET_COST = 2000.0  # $/unit
 PBR_DIAMETERS = (0.7, 0.9, 1.2)  # m
 PBR_MAX_P = 50e5  # Pa
 PBR_MAX_FEED = 250.0  # mol/s
@@ -117,7 +118,6 @@ CSTR_MAX_P = 30e5  # Pa
 CSTR_MAX_FEED = 100.0  # mol/s
 
 # Heat Exchangers
-JACKET_COST = 2000.0  # $/unit
 HX_COST = 4000.0  # $/unit
 MIN_APPROACH_DT = 5.0  # K
 
