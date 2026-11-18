@@ -1,4 +1,5 @@
 import pytest
+import numpy as np
 from units import pbr, heat_exchanger, compressor, separator, mixer
 from flowsheet import (
     _run_pbr,
@@ -7,8 +8,8 @@ from flowsheet import (
     _run_separator,
     _run_mixer,
     run_flowsheet,
+    ADAPTERS,
 )
-from flowsheet import ADAPTERS
 from stream import Stream
 
 
@@ -113,3 +114,49 @@ def test_run_flowsheet_empty_steps_returns_feed(feed):
     out = run_flowsheet(feed, steps)
     assert out.product.F == pytest.approx(feed.F)
     assert out.product.T == feed.T and out.product.P == feed.P
+
+
+def test_run_pbr_one_tube_matches_default(feed, pbr_settings):
+    """n_tubes=1 gives the same outlet as leaving n_tubes out."""
+    tube_out, _ = _run_pbr(feed, {**pbr_settings, "n_tubes": 1})
+    default_out, _ = _run_pbr(feed, pbr_settings)
+    assert tube_out.F == pytest.approx(default_out.F)
+    assert tube_out.T == default_out.T and tube_out.P == default_out.P
+
+
+def test_run_pbr_n_tubes_scales_outlet_flows(feed, pbr_settings):
+    """4 tubes fed 4× the flow give 4× the outlet flows of one tube, with the same T and P."""
+    big_feed = Stream(feed.F * 4, feed.T, feed.P)
+    tube_out, _ = _run_pbr(big_feed, {**pbr_settings, "n_tubes": 4})
+    default_out, _ = _run_pbr(feed, pbr_settings)
+    assert tube_out.F == pytest.approx(default_out.F * 4)
+    assert tube_out.T == pytest.approx(default_out.T)
+    assert tube_out.P == pytest.approx(default_out.P)
+
+
+def test_run_pbr_n_tubes_info(feed, pbr_settings):
+    """info reports n_tubes, and W_total = W_used × n_tubes."""
+    _, info = _run_pbr(feed, {**pbr_settings, "n_tubes": 4})
+    assert info["n_tubes"] == 4
+    assert info["W_total"] == info["W_used"] * info["n_tubes"]
+
+
+def test_run_pbr_does_not_modify_settings(feed, pbr_settings):
+    """The settings dict still contains n_tubes after the run (it is copied, not modified)."""
+    settings = {**pbr_settings, "n_tubes": 4}
+    _run_pbr(feed, settings)
+    assert settings["n_tubes"] == 4
+
+
+def test_run_pbr_rejects_invalid_n_tubes(feed, pbr_settings):
+    """n_tubes = 0 or 2.5 raises ValueError mentioning n_tubes."""
+    with pytest.raises(ValueError, match="n_tubes"):
+        _run_pbr(feed, {**pbr_settings, "n_tubes": 2.5})
+    with pytest.raises(ValueError, match="n_tubes"):
+        _run_pbr(feed, {**pbr_settings, "n_tubes": 0})
+
+
+def test_run_pbr_accepts_numpy_integer_n_tubes(feed, pbr_settings):
+    """n_tubes given as a NumPy integer (e.g. from np.arange) is accepted."""
+    _, info = _run_pbr(feed, {**pbr_settings, "n_tubes": np.int64(4)})
+    assert info["n_tubes"] == 4

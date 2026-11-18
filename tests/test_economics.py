@@ -2,6 +2,7 @@ import pytest
 from economics import capital_cost, annual_economics
 from flowsheet import run_flowsheet
 from stream import Stream
+from constants import JACKET_COST
 
 
 def test_capital_catalyst_uses_W_used(flowsheet_test_run):
@@ -114,3 +115,25 @@ def test_annual_scales_with_trains(feed, pbr_settings, economic_separator_settin
 def test_annual_E_lost_counts_unreacted_E(flowsheet_test_run, feed):
     annual_data = annual_economics(flowsheet_test_run, feed)
     assert annual_data["E_lost_kg_per_yr"] == pytest.approx(2_416_979, rel=1e-6)
+
+
+def test_capital_catalyst_scales_with_n_tubes(feed, pbr_settings):
+    """Catalyst cost with 4 tubes (4× feed) is 4× the cost of 1 tube."""
+    steps_one_tube = [("pbr", {**pbr_settings, "n_tubes": 1})]
+    run_one_tube = run_flowsheet(feed, steps_one_tube)
+    costs_one_tube = capital_cost(run_one_tube)
+
+    big_feed = Stream(feed.F * 4, feed.T, feed.P)
+    steps_four_tubes = [("pbr", {**pbr_settings, "n_tubes": 4})]
+    run_four_tubes = run_flowsheet(big_feed, steps_four_tubes)
+    costs_four_tubes = capital_cost(run_four_tubes)
+
+    assert costs_four_tubes["catalyst"] == pytest.approx(costs_one_tube["catalyst"] * 4)
+
+
+def test_capital_one_jacket_per_reactor(feed, pbr_settings):
+    """A cooled reactor with 10 tubes is charged exactly one JACKET_COST."""
+    steps = [("pbr", {**pbr_settings, "U": 750, "Ta": 300.0, "n_tubes": 10})]
+    run = run_flowsheet(feed, steps)
+    costs = capital_cost(run)
+    assert costs["jackets"] == JACKET_COST

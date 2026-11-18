@@ -1,3 +1,4 @@
+import numbers
 from dataclasses import dataclass
 from units import pbr, heat_exchanger, compressor, separator, mixer
 from stream import Stream
@@ -5,21 +6,54 @@ from stream import Stream
 
 def _run_pbr(stream, settings):
     """
-    Runs pbr() and stores its result in a convenient format (dict)
+    Runs pbr() on one tube of a multitubular reactor and scales the result to the whole reactor.
+
+    settings may contain "n_tubes" (default 1): number of identical tubes in parallel.
+    The inlet is split equally between tubes; the outlet is the sum of all tubes.
+    The other settings are passed to pbr() unchanged ("D" is the inner diameter of one tube).
 
     info contains:
-        - sol: the solver result (profiles);
-        - W_limit: W in kg where T reached 650 K, or None;
+        - sol: the solver result (profiles) of ONE tube;
+        - W_limit: W in kg where T reached 650 K in one tube, or None;
         - hit_limit: True if the bed stopped at the limit;
-        - W_used: catalyst mass actually used (kg), i.e. W_limit if stopped, else the requested W.
+        - W_used: catalyst mass actually used in ONE tube (kg), i.e. W_limit if stopped, else the requested W;
+        - n_tubes: number of tubes;
+        - W_total: catalyst mass in the whole reactor (kg) = W_used × n_tubes.
+
+    Raises:
+        ValueError if n_tubes is not an integer ≥ 1
     """
-    stream_out, sol, W_limit = pbr(stream, **settings)
+    pbr_settings = dict(settings)
+    n_tubes = pbr_settings.pop("n_tubes", 1)
+
+    if (
+        not isinstance(n_tubes, numbers.Integral)
+        or isinstance(n_tubes, bool)
+        or n_tubes < 1
+    ):
+        raise ValueError(
+            f"n_tubes must be an integer of at least 1. Currently: {n_tubes}"
+        )
+
+    pbr_stream = Stream(stream.F / n_tubes, stream.T, stream.P)
+
+    tube_out, sol, W_limit = pbr(pbr_stream, **pbr_settings)
+
+    stream_out = Stream(tube_out.F * n_tubes, tube_out.T, tube_out.P)
 
     hit_limit = W_limit is not None
 
     W_used = W_limit if hit_limit else settings["W"]
+    W_total = W_used * n_tubes
 
-    info = {"sol": sol, "W_limit": W_limit, "hit_limit": hit_limit, "W_used": W_used}
+    info = {
+        "sol": sol,
+        "W_limit": W_limit,
+        "hit_limit": hit_limit,
+        "W_used": W_used,
+        "n_tubes": n_tubes,
+        "W_total": W_total,
+    }
 
     return stream_out, info
 

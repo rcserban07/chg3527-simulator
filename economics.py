@@ -40,8 +40,9 @@ def capital_cost(result, n_trains=1):
         and "total" ($)
 
     Notes:
-        - catalyst mass and reactor volume use W_used (where the bed actually stopped)
         - mixers are assumed to have no cost (none is given)
+        - catalyst mass and reactor volume use W_total (all tubes of the reactor)
+        - one jacket per reactor (shell), regardless of the number of tubes
     """
     costs = {
         "catalyst": 0.0,
@@ -59,11 +60,11 @@ def capital_cost(result, n_trains=1):
         if name == "pbr":
 
             catalyst = settings["catalyst"]
-            W_used = record["info"]["W_used"]
+            W_total = record["info"]["W_total"]
             rho_b = CATALYSTS[catalyst]["rho_c"] * (1 - CATALYSTS[catalyst]["porosity"])
-            volume = W_used / rho_b
+            volume = W_total / rho_b
             area = (4 * volume) / settings["D"]  # lateral area π·D·L = 4V/D
-            costs["catalyst"] += CATALYSTS[catalyst]["cost"] * W_used
+            costs["catalyst"] += CATALYSTS[catalyst]["cost"] * W_total
             costs["reactors"] += volume * PBR_COST_PER_M3
 
             if settings.get("U", 0) > 0:
