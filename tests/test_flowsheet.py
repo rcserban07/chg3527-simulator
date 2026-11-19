@@ -8,6 +8,7 @@ from flowsheet import (
     _run_separator,
     _run_mixer,
     run_flowsheet,
+    last_bed,
     ADAPTERS,
 )
 from stream import Stream
@@ -198,3 +199,19 @@ def test_run_flowsheet_recycled_streams_kept_apart(
         assert stream.F[iE]
     for stream in run.separated:
         assert not stream.F[iE]
+
+
+def test_last_bed_returns_last_pbr_record(feed, pbr_settings, hx_settings):
+    """With pbr → hx → pbr, last_bed returns the third record."""
+    steps = [("pbr", pbr_settings), ("hx", hx_settings), ("pbr", pbr_settings)]
+    run = run_flowsheet(feed, steps)
+    record = last_bed(run)
+    assert run.records[-1] is record
+
+
+def test_last_bed_rejects_design_without_bed(feed, hx_settings):
+    """A design with no pbr raises ValueError mentioning 'no packed bed'."""
+    steps = [("hx", hx_settings)]
+    run = run_flowsheet(feed, steps)
+    with pytest.raises(ValueError, match="Design has no packed bed"):
+        last_bed(run)

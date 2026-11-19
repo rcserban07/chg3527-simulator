@@ -8,6 +8,7 @@ from constants import (
     PBR_MAX_FEED,
 )
 from units import iC, iF, iI
+from flowsheet import last_bed
 
 
 def _check(value, limit, ok):
@@ -36,22 +37,16 @@ def check_constraints(result, feed, n_trains=1):
     """
     checks = {}
 
-    last_bed = None
-
-    for record in result.records:
-        if record["name"] == "pbr":
-            last_bed = record
-    if last_bed is None:
-        raise ValueError("Design has no packed bed: C fraction is undefined")
+    last = last_bed(result)
 
     # =====================================================================================
 
-    production_F = last_bed["outlet"].F[iF] * n_trains
+    production_F = last["outlet"].F[iF] * n_trains
     checks["production"] = _check(production_F, F_TARGET, production_F >= F_TARGET)
 
     # =====================================================================================
 
-    C_out = last_bed["outlet"].y[iC]
+    C_out = last["outlet"].y[iC]
     checks["C_fraction"] = _check(C_out, C_MAX_FRACTION, C_out < C_MAX_FRACTION)
 
     # =====================================================================================

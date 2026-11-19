@@ -180,3 +180,27 @@ def run_flowsheet(feed, steps):
         stream = stream_out
 
     return FlowsheetResult(stream, records, separated, recycled)
+
+
+def last_bed(result):
+    """
+    Returns the record of the last packed bed in a flowsheet result.
+
+    Arguments:
+        result: FlowsheetResult
+
+    Returns:
+        the step record (dict) of the last "pbr" step
+
+    Raises:
+        ValueError if the design has no packed bed
+    """
+    last = None
+
+    for record in result.records:
+        if record["name"] == "pbr":
+            last = record
+    if last is None:
+        raise ValueError("Design has no packed bed: C fraction is undefined")
+
+    return last
