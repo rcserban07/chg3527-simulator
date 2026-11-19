@@ -4,6 +4,10 @@ Assumptions:
     2. Raw materials represents everything bought, including streams added by the mixer.
     3. C costs $2.50/kg to dispose of, for all C leaving the plant, in any stream.
     4. Annual profit = (revenue - raw materials - C disposal) × 31,536,000 s/yr × n_trains
+    5. Recycled A/E (separator with recycle=True) is assumed pure and returned to the reactor inlet;
+    the recycle loop is not simulated. The feed passed to run_flowsheet is the reactor inlet
+    (fresh + recycled); fresh A/E bought = feed + mixer-added - recycled.
+    6. Utilities (cooling water, refrigerant, steam, molten salts) are free, since no prices are given.
 """
 
 from constants import (
@@ -102,7 +106,7 @@ def annual_economics(result, feed, n_trains=1):
     Returns:
         dict ($/yr and kg/yr, all trains):
             "revenue": sales of D, F, G recovered by separators
-            "raw_materials": A and E bought (feed + mixer-added streams)
+            "raw_materials": fresh A and E bought (feed + mixer-added - recycled)
             "C_disposal": disposal cost of all C leaving the plant
             "profit": revenue - raw_materials - C_disposal
             "C_kg_per_yr": C leaving the plant
@@ -129,6 +133,8 @@ def annual_economics(result, feed, n_trains=1):
     for record in result.records:
         if record["name"] == "mixer":
             bought += record["settings"]["added"].F
+    for stream in result.recycled:
+        bought -= stream.F
     annual_data["raw_materials"] = bought[BOUGHT] @ (M * PRICE)[BOUGHT]
 
     C_out = 0.0

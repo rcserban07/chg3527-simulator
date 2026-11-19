@@ -1,8 +1,9 @@
 import pytest
-from economics import capital_cost, annual_economics
+from economics import SECONDS_PER_YEAR, capital_cost, annual_economics
 from flowsheet import run_flowsheet
 from stream import Stream
-from constants import JACKET_COST
+from constants import JACKET_COST, M, PRICE
+from units import iE
 
 
 def test_capital_catalyst_uses_W_used(flowsheet_test_run):
@@ -137,3 +138,41 @@ def test_capital_one_jacket_per_reactor(feed, pbr_settings):
     run = run_flowsheet(feed, steps)
     costs = capital_cost(run)
     assert costs["jackets"] == JACKET_COST
+
+
+def test_annual_recycled_E_reduces_raw_materials(
+    feed, pbr_settings, separator_settings
+):
+    """Recycling E lowers raw materials by exactly the value of the recycled E (per year)."""
+    steps_recycle = [
+        ("pbr", pbr_settings),
+        ("separator", {**separator_settings, "recycle": True}),
+    ]
+    run_recycle = run_flowsheet(feed, steps_recycle)
+    data_recycle = annual_economics(run_recycle, feed)
+
+    steps_no_recycle = [
+        ("pbr", pbr_settings),
+        ("separator", separator_settings),
+    ]
+    run_no_recycle = run_flowsheet(feed, steps_no_recycle)
+    data_no_recycle = annual_economics(run_no_recycle, feed)
+
+    recycled_E = run_recycle.recycled[0].F[iE]  # mol/s
+    expected_saving = recycled_E * M[iE] * PRICE[iE] * SECONDS_PER_YEAR
+
+    saving = data_no_recycle["raw_materials"] - data_recycle["raw_materials"]
+    assert saving == pytest.approx(expected_saving)
+
+
+def test_annual_recycled_E_not_counted_as_lost(feed, pbr_settings, separator_settings):
+    """With E recycled, E_lost only counts the E left in the product (the 1% not recovered)."""
+    steps = [
+        ("pbr", pbr_settings),
+        ("separator", {**separator_settings, "recycle": True}),
+    ]
+    run = run_flowsheet(feed, steps)
+    data = annual_economics(run, feed)
+    assert data["E_lost_kg_per_yr"] == pytest.approx(
+        run.product.F[iE] * M[iE] * SECONDS_PER_YEAR
+    )

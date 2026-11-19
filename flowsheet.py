@@ -75,9 +75,26 @@ def _run_compressor(stream, settings):
 
 
 def _run_separator(stream, settings):
-    """Runs separator(); info = {"separated": the Stream removed by the separator}."""
-    stream_out, separated = separator(stream, **settings)
-    info = {"separated": separated}
+    """
+    Runs separator(); the separated stream is either removed from the plant or recycled.
+
+    settings may contain "recycle" (default False). If True, the separated stream is assumed
+    pure and returned to the reactor inlet (loop not simulated); only "A" or "E" can be recycled.
+
+    info = {"separated": the Stream removed by the separator, "recycle": True/False}
+
+    Raises:
+        ValueError if recycle is True for a species other than A or E
+    """
+    separator_settings = dict(settings)
+    recycle = separator_settings.pop("recycle", False)
+
+    if recycle and settings["species"] not in ("A", "E"):
+        raise ValueError(
+            f"Species {settings['species']} cannot be recycled. Only A and E can be recycled"
+        )
+    stream_out, separated = separator(stream, **separator_settings)
+    info = {"separated": separated, "recycle": recycle}
 
     return stream_out, info
 
@@ -99,11 +116,13 @@ class FlowsheetResult:
         product: final Stream after the last step
         records: one dict per step, in order, with keys "name", "settings", "inlet", "outlet", "info"
         separated: Streams removed by separators, in order (for product sales)
+        recycled: Streams separated with recycle=True, in order (returned to the inlet: not sold, not lost)
     """
 
     product: Stream
     records: list
     separated: list
+    recycled: list
 
 
 ADAPTERS = {
@@ -134,6 +153,7 @@ def run_flowsheet(feed, steps):
     stream = feed.copy()
     records = []
     separated = []
+    recycled = []
 
     for name, settings in steps:
         if name not in ADAPTERS:
@@ -152,8 +172,11 @@ def run_flowsheet(feed, steps):
         records.append(step_record)
 
         if "separated" in info:
-            separated.append(info["separated"])
+            if info["recycle"]:
+                recycled.append(info["separated"])
+            else:
+                separated.append(info["separated"])
 
         stream = stream_out
 
-    return FlowsheetResult(stream, records, separated)
+    return FlowsheetResult(stream, records, separated, recycled)

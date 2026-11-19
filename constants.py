@@ -103,7 +103,6 @@ C_MAX_FRACTION = 0.01  # maximum fraction of C at the outlet of the last packed 
 # PBR (same cost, diameters, and constraints as PFR)
 PBR_COST_PER_M3 = 8000.0  # $/m^3
 JACKET_COST = 2000.0  # $/unit
-PBR_DIAMETERS = (0.7, 0.9, 1.2)  # m
 PBR_MAX_P = 50e5  # Pa
 PBR_MAX_FEED = 250.0  # mol/s
 
@@ -128,6 +127,30 @@ SEPARATOR_COST = 50_000.0  # $/species
 COMPRESSOR_MAX_DP = 5e5  # Pa
 COMPRESSOR_EFFICIENCY = 1  # 100% efficiency
 COMPRESSOR_COST = 10_000.0  # $/unit
+
+# Reactor dimensions
+PBR_DIAMETERS = (0.7, 0.9, 1.2)  # m
+SCHEDULE_40_ID_IN = {
+    1: 1.049,
+    1.25: 1.380,
+    1.5: 1.610,
+    2: 2.067,
+    2.5: 2.469,
+    3: 3.068,
+    3.5: 3.548,
+    4: 4.026,
+    5: 5.047,
+    6: 6.065,
+    8: 7.981,
+    10: 10.020,
+    12: 11.938,
+    14: 13.124,
+    16: 15.000,
+    18: 16.876,
+    20: 18.812,
+    24: 22.624,
+}  # inches
+SCHEDULE_40_ID = {nps: d * 0.0254 for nps, d in SCHEDULE_40_ID_IN.items()}  # m
 
 # =====================================================================================
 

@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from units import pbr, heat_exchanger, compressor, separator, mixer
+from units import pbr, heat_exchanger, compressor, separator, mixer, iE
 from flowsheet import (
     _run_pbr,
     _run_hx,
@@ -160,3 +160,41 @@ def test_run_pbr_accepts_numpy_integer_n_tubes(feed, pbr_settings):
     """n_tubes given as a NumPy integer (e.g. from np.arange) is accepted."""
     _, info = _run_pbr(feed, {**pbr_settings, "n_tubes": np.int64(4)})
     assert info["n_tubes"] == 4
+
+
+def test_run_separator_recycle_flag_in_info(feed, separator_settings):
+    """info["recycle"] is True when recycle=True is set, and False by default."""
+    _, info = _run_separator(feed, separator_settings)
+    assert not info["recycle"]
+    separator_settings = {**separator_settings, "recycle": True}
+    _, info = _run_separator(feed, separator_settings)
+    assert info["recycle"]
+
+
+def test_run_separator_does_not_modify_settings(feed, separator_settings):
+    """The settings dict still contains recycle after the run (it is copied, not modified)."""
+    settings = {**separator_settings, "recycle": True}
+    _run_separator(feed, settings)
+    assert settings["recycle"]
+
+
+def test_run_separator_rejects_recycle_of_other_species(feed):
+    """recycle=True for a species other than A or E (e.g. F) raises ValueError mentioning recycle."""
+    settings = {"species": "F", "recovery": 0.99, "recycle": True}
+    with pytest.raises(ValueError, match="cannot be recycled"):
+        _run_separator(feed, settings)
+
+
+def test_run_flowsheet_recycled_streams_kept_apart(
+    feed, pbr_settings, separator_settings
+):
+    """A recycled stream goes to result.recycled, not to result.separated."""
+    steps = [
+        ("pbr", pbr_settings),
+        ("separator", {**separator_settings, "recycle": True}),
+    ]
+    run = run_flowsheet(feed, steps)
+    for stream in run.recycled:
+        assert stream.F[iE]
+    for stream in run.separated:
+        assert not stream.F[iE]
