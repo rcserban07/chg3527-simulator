@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-from stream import Stream
+from stream import Stream, make_feed
 from units import pbr, separator
 from flowsheet import run_flowsheet
 
@@ -95,3 +95,8 @@ def flowsheet_test_run(feed, pbr_settings):
 @pytest.fixture
 def economic_separator_settings():
     return {"species": "F", "recovery": 0.99}
+
+
+@pytest.fixture
+def ratio_feed():
+    return make_feed(20, 2.4, 0, 600.0, 50e5, 1.5)
