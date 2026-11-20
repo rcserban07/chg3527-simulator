@@ -1,0 +1,102 @@
+import pytest
+from designs import (
+    _merge,
+    _jacket,
+    _separation_steps,
+    design_1,
+    FEED_DEFAULTS,
+    DESIGN_1_DEFAULTS,
+)
+from flowsheet import run_flowsheet
+from constants import SCHEDULE_40_ID
+
+
+def test_merge_overrides_defaults():
+    """Values in params replace defaults; other defaults are kept."""
+    defaults = {"W": 60.0, "n_tubes": 100, "nps": 2}
+    params = {"n_tubes": 150}
+    merged = _merge(defaults, params)
+    assert merged["n_tubes"] == params["n_tubes"]
+    assert merged["W"] == defaults["W"]
+    assert merged["nps"] == defaults["nps"]
+
+
+def test_merge_rejects_unknown_parameter():
+    """A misspelled name (e.g. "n_tube") raises ValueError naming it."""
+    defaults = {"W": 60.0, "n_tubes": 100, "nps": 2}
+    params = {"n_tube": 150}
+    with pytest.raises(ValueError, match="n_tube"):
+        _merge(defaults, params)
+
+
+def test_jacket_cooling_water():
+    """cooling_water gives U = 750 and Ta = mean of 298.15 and 303.15 K."""
+    assert _jacket("cooling_water")["U"] == 750
+    assert _jacket("cooling_water")["Ta"] == pytest.approx(300.65)
+
+
+def test_jacket_none_is_adiabatic():
+    """coolant None gives {} (no U, no Ta)."""
+    assert _jacket(None) == {}
+
+
+def test_jacket_rejects_heating_utility():
+    """coolant "steam" raises ValueError."""
+    with pytest.raises(ValueError, match="cooling_water or refrigerant"):
+        _jacket("steam")
+
+
+def test_separation_steps_sell_products_and_recycle():
+    """With both recycles on: separators for F, D, G (no recycle) and A, E (recycle=True)."""
+    p = {**FEED_DEFAULTS, "recycle_A": True, "recycle_E": True}
+    steps = _separation_steps(p)
+    expected = [
+        ("separator", {"species": "F"}),
+        ("separator", {"species": "D"}),
+        ("separator", {"species": "G"}),
+        ("separator", {"species": "A", "recycle": True}),
+        ("separator", {"species": "E", "recycle": True}),
+    ]
+    assert steps == expected
+
+
+def test_separation_steps_without_recycle():
+    """With both recycles off: only F, D and G separators."""
+    p = {**FEED_DEFAULTS, "recycle_A": False, "recycle_E": False}
+    steps = _separation_steps(p)
+    expected = [
+        ("separator", {"species": "F"}),
+        ("separator", {"species": "D"}),
+        ("separator", {"species": "G"}),
+    ]
+    assert steps == expected
+
+
+def test_design_1_defaults_run():
+    """design_1() runs through run_flowsheet without error."""
+    d = design_1()
+    result = run_flowsheet(d.feed, d.steps)
+    assert len(result.records) == len(d.steps)  # every step ran
+
+
+def test_design_1_splits_W_between_tubes():
+    """W=60, n_tubes=100 gives W=0.6 kg per tube in the pbr settings, and W_total = 60 after the run."""
+    d = design_1()
+    assert d.steps[0][1]["W"] == pytest.approx(0.6)
+    run = run_flowsheet(d.feed, d.steps)
+    for record in run.records:
+        if record["name"] == "pbr":
+            W_total = record["info"]["W_total"]
+    assert W_total == pytest.approx(60.0)
+
+
+def test_design_1_uses_schedule_40_diameter():
+    """nps=2 gives D = SCHEDULE_40_ID[2]."""
+    d = design_1()
+    assert d.steps[0][1]["D"] == pytest.approx(SCHEDULE_40_ID[2])
+
+
+def test_design_1_params_recorded():
+    """design.params contains the overrides and every default."""
+    d = design_1({"n_tubes": 150})
+    assert d.params == {**DESIGN_1_DEFAULTS, "n_tubes": 150}
