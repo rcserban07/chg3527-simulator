@@ -213,6 +213,36 @@ def heat_exchanger(stream, T_out, utility="cooling_water"):
     return stream_out, Q
 
 
+def choose_utility(T_in, T_out):
+    """
+    Picks the utility for a heat exchanger that takes a stream from T_in to T_out.
+
+    Cooling (T_out ≤ T_in): cooling_water if T_out ≥ its T_max + 5 K, else refrigerant if T_out ≥ its T_max + 5 K.
+    Heating (T_out > T_in): steam if T_out ≤ its T_min − 5 K, else molten_salts if T_out ≤ its T_min − 5 K.
+
+    Returns:
+        utility name (key of UTILITIES)
+
+    Raises:
+        ValueError if no utility respects the 5 K approach
+    """
+    if T_out <= T_in:
+        if T_out >= UTILITIES["cooling_water"]["T_max"] + 5:
+            return "cooling_water"
+        elif T_out >= UTILITIES["refrigerant"]["T_max"] + 5:
+            return "refrigerant"
+
+    else:
+        if T_out <= UTILITIES["steam"]["T_min"] - 5:
+            return "steam"
+        elif T_out <= UTILITIES["molten_salts"]["T_min"] - 5:
+            return "molten_salts"
+
+    raise ValueError(
+        f"No utility can take a stream from {T_in:.1f} K to {T_out:.1f} K with a 5 K approach"
+    )
+
+
 def compressor(stream, P_out):
     """
     A compressor only raises the pressure by dP. T and F are unchanged

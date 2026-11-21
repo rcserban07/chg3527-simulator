@@ -1,6 +1,8 @@
 from dataclasses import dataclass
+
+import numpy as np
 from stream import Stream, make_feed
-from constants import UTILITIES, SCHEDULE_40_ID
+from constants import UTILITIES, SCHEDULE_40_ID, SPECIES, PBR_DIAMETERS
 
 
 @dataclass
@@ -42,6 +44,28 @@ DESIGN_1_DEFAULTS = {
     "nps": 2,  # Schedule 40 nominal size (in)
     "n_tubes": 100,
     "coolant": "cooling_water",
+}
+
+DESIGN_2_DEFAULTS = {
+    **FEED_DEFAULTS,
+    "W1": 30.0,  # total catalyst, bed 1 (kg)
+    "W2": 30.0,  # total catalyst, bed 2 (kg)
+    "nps1": 2,
+    "nps2": 2,
+    "n_tubes1": 100,
+    "n_tubes2": 100,
+    "coolant1": "cooling_water",
+    "coolant2": "cooling_water",  # None = adiabatic bed 2
+    "T2_in": 600.0,  # bed 2 inlet T, set by the heat exchanger (K)
+    "E_inject": 0.0,  # fresh E added before bed 2 (mol/s per train); 0 = none
+    "membrane2": False,  # membrane on bed 2 (must stay ≤ 573 K)
+}
+
+DESIGN_3_DEFAULTS = {
+    **FEED_DEFAULTS,
+    "W_beds": (100.0, 100.0, 100.0),  # catalyst per bed (kg); one entry per bed
+    "D": 0.9,  # vessel diameter (m), one of PBR_DIAMETERS
+    "T_inter": 600.0,  # inlet T of beds 2, 3, ... (K)
 }
 
 
@@ -118,6 +142,23 @@ def _separation_steps(p):
     return steps
 
 
+def _pbr_step(W_total, catalyst, nps, n_tubes, coolant, membrane=False):
+    """("pbr", settings) for a multitubular bed: W_total kg split between n_tubes Schedule 40 tubes of size nps."""
+    W_tube = W_total / n_tubes
+    D = SCHEDULE_40_ID[nps]
+
+    pbr_settings = {
+        "W": W_tube,
+        "catalyst": catalyst,
+        "D": D,
+        "n_tubes": n_tubes,
+        **_jacket(coolant),
+        "membrane": membrane,
+    }
+
+    return ("pbr", pbr_settings)
+
+
 def design_1(params=None):
     """
     Design 1: one cooled multitubular PBR, then the separation train.
@@ -134,18 +175,84 @@ def design_1(params=None):
     """
     p = _merge(DESIGN_1_DEFAULTS, params or {})
 
-    W_tube = p["W"] / p["n_tubes"]
-    catalyst = p["catalyst"]
-    D = SCHEDULE_40_ID[p["nps"]]
-    n_tubes = p["n_tubes"]
-
-    pbr_settings = {
-        "W": W_tube,
-        "catalyst": catalyst,
-        "D": D,
-        "n_tubes": n_tubes,
-        **_jacket(p["coolant"]),
-    }
-    steps = [("pbr", pbr_settings)] + _separation_steps(p)
+    steps = [
+        _pbr_step(p["W"], p["catalyst"], p["nps"], p["n_tubes"], p["coolant"])
+    ] + _separation_steps(p)
 
     return Design("design_1", _feed(p), steps, p["n_trains"], p)
+
+
+def design_2(params=None):
+    """
+    Design 2: two cooled multitubular PBRs in series, a heat exchanger between them
+    (utility chosen automatically), optional fresh E injected before bed 2, then the separation train.
+
+    Arguments:
+        params: dict overriding any of DESIGN_2_DEFAULTS (None = all defaults);
+                "W1" and "W2" are TOTAL catalyst per reactor, split equally between tubes
+
+    Returns:
+        Design
+
+    Raises:
+        ValueError for an unknown parameter name or coolant
+    """
+    p = _merge(DESIGN_2_DEFAULTS, params or {})
+
+    hx_settings = {"T_out": p["T2_in"], "utility": "auto"}
+
+    steps = [
+        _pbr_step(p["W1"], p["catalyst"], p["nps1"], p["n_tubes1"], p["coolant1"]),
+        ("hx", hx_settings),
+    ]
+    if p["E_inject"] > 0.0:
+        flow = np.zeros(len(SPECIES))
+        flow[SPECIES.index("E")] = p["E_inject"]
+        added = Stream(flow, p["T2_in"], p["P_in"])
+        steps.append(("mixer", {"added": added}))
+
+    steps.append(
+        _pbr_step(
+            p["W2"],
+            p["catalyst"],
+            p["nps2"],
+            p["n_tubes2"],
+            p["coolant2"],
+            p["membrane2"],
+        )
+    )
+    steps += _separation_steps(p)
+
+    return Design("design_2", _feed(p), steps, p["n_trains"], p)
+
+
+def design_3(params=None):
+    """
+    Design 3: adiabatic PBRs in series (no jackets, one large vessel each), a heat exchanger
+    after every bed except the last (utility chosen automatically), then the separation train.
+
+    Arguments:
+        params: dict overriding any of DESIGN_3_DEFAULTS (None = all defaults);
+                the number of beds is len(W_beds)
+
+    Returns:
+        Design
+
+    Raises:
+        ValueError for an unknown parameter name, or if D is not one of PBR_DIAMETERS
+    """
+    p = _merge(DESIGN_3_DEFAULTS, params or {})
+
+    if p["D"] not in PBR_DIAMETERS:
+        raise ValueError(f"Bed diameter {p['D']} must be one of {PBR_DIAMETERS} m")
+
+    steps = []
+
+    for i, W in enumerate(p["W_beds"]):
+        steps.append(("pbr", {"W": W, "catalyst": p["catalyst"], "D": p["D"]}))
+        if i < len(p["W_beds"]) - 1:
+            steps.append(("hx", {"T_out": p["T_inter"], "utility": "auto"}))
+
+    steps += _separation_steps(p)
+
+    return Design("design_3", _feed(p), steps, p["n_trains"], p)

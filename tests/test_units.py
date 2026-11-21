@@ -1,6 +1,17 @@
 import pytest
 import numpy as np
-from units import iA, iI, iD, rhs, pbr, heat_exchanger, compressor, separator, mixer
+from units import (
+    iA,
+    iI,
+    iD,
+    rhs,
+    pbr,
+    heat_exchanger,
+    compressor,
+    separator,
+    mixer,
+    choose_utility,
+)
 from stream import Stream
 
 LABELS = ["dFA", "dFB", "dFC", "dFD", "dFE", "dFF", "dFG", "dFI", "dTdW", "dPdW"]
@@ -214,3 +225,29 @@ def test_mixer_inlets_unchanged(inert, flow_E_at_300K):
     )
     assert inert.T == inert_copy.T and flow_E_at_300K.T == flow_E_at_300K_copy.T
     assert inert.P == inert_copy.P and flow_E_at_300K.P == flow_E_at_300K_copy.P
+
+
+def test_choose_utility_cooling_water():
+    """650 → 600 K picks cooling_water."""
+    assert choose_utility(650, 600) == "cooling_water"
+
+
+def test_choose_utility_refrigerant():
+    """320 → 290 K picks refrigerant (290 K is too cold for cooling water's 5 K approach)."""
+    assert choose_utility(320, 290) == "refrigerant"
+
+
+def test_choose_utility_steam():
+    """320 → 360 K picks steam."""
+    assert choose_utility(320, 360) == "steam"
+
+
+def test_choose_utility_molten_salts():
+    """450 → 600 K picks molten_salts (600 K is too hot for steam)."""
+    assert choose_utility(450, 600) == "molten_salts"
+
+
+def test_choose_utility_rejects_impossible_target():
+    """320 → 250 K raises ValueError: even refrigerant can only cool to 278.15 K."""
+    with pytest.raises(ValueError, match="No utility"):
+        choose_utility(320, 250)

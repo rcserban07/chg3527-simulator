@@ -1,14 +1,19 @@
 import pytest
+import numpy as np
 from designs import (
     _merge,
     _jacket,
     _separation_steps,
     design_1,
+    design_2,
+    design_3,
     FEED_DEFAULTS,
     DESIGN_1_DEFAULTS,
+    DESIGN_2_DEFAULTS,
+    DESIGN_3_DEFAULTS,
 )
 from flowsheet import run_flowsheet
-from constants import SCHEDULE_40_ID
+from constants import SCHEDULE_40_ID, SPECIES
 
 
 def test_merge_overrides_defaults():
@@ -100,3 +105,72 @@ def test_design_1_params_recorded():
     """design.params contains the overrides and every default."""
     d = design_1({"n_tubes": 150})
     assert d.params == {**DESIGN_1_DEFAULTS, "n_tubes": 150}
+
+
+def test_design_2_defaults_run():
+    """design_2() runs through run_flowsheet; every step ran."""
+    d = design_2()
+    result = run_flowsheet(d.feed, d.steps)
+    assert len(result.records) == len(d.steps)
+
+
+def test_design_2_no_mixer_without_injection():
+    """E_inject = 0 gives no mixer step."""
+    d = design_2()
+    assert "mixer" not in [name for name, _ in d.steps]
+
+
+def test_design_2_injects_E():
+    """E_inject = 10 gives one mixer step adding 10 mol/s of E and nothing else."""
+    d = design_2({"E_inject": 10.0})
+    mixers = [settings for name, settings in d.steps if name == "mixer"]
+    assert len(mixers) == 1
+
+    expected = np.zeros(len(SPECIES))
+    expected[SPECIES.index("E")] = 10.0
+    assert mixers[0]["added"].F == pytest.approx(expected)
+
+
+def test_design_2_bed2_starts_at_T2_in():
+    """After the run, bed 2's inlet T equals T2_in (with and without E injection)."""
+    for E in (0.0, 10.0):
+        d = design_2({"E_inject": E})
+        result = run_flowsheet(d.feed, d.steps)
+        beds = [r for r in result.records if r["name"] == "pbr"]
+        assert beds[1]["inlet"].T == pytest.approx(d.params["T2_in"])
+
+
+def test_design_2_membrane_on_bed2_only():
+    """membrane2 = True puts membrane=True on bed 2 and not on bed 1."""
+    d = design_2({"membrane2": True})
+    beds = [settings for name, settings in d.steps if name == "pbr"]
+    assert not beds[0]["membrane"]
+    assert beds[1]["membrane"]
+
+
+def test_design_3_beds_and_coolers():
+    """Three beds give pbr, hx, pbr, hx, pbr, then the separators (no hx after the last bed)."""
+    d = design_3()
+    names = [name for name, _ in d.steps if name != "separator"]
+    assert names == ["pbr", "hx", "pbr", "hx", "pbr"]
+
+
+def test_design_3_beds_adiabatic():
+    """No pbr step in design 3 has a U setting."""
+    d = design_3()
+    for name, setting in d.steps:
+        if name == "pbr":
+            assert "U" not in setting
+
+
+def test_design_3_rejects_non_catalogue_diameter():
+    """D = 0.5 raises ValueError."""
+    with pytest.raises(ValueError, match="Bed diameter 0.5"):
+        design_3({"D": 0.5})
+
+
+def test_design_3_defaults_run():
+    """design_3() runs through run_flowsheet; every step ran."""
+    d = design_3()
+    result = run_flowsheet(d.feed, d.steps)
+    assert len(result.records) == len(d.steps)

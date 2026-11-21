@@ -215,3 +215,11 @@ def test_last_bed_rejects_design_without_bed(feed, hx_settings):
     run = run_flowsheet(feed, steps)
     with pytest.raises(ValueError, match="Design has no packed bed"):
         last_bed(run)
+
+
+def test_run_hx_auto_records_utility_used(feed):
+    """With utility="auto", info["utility"] is the chosen utility and the record keeps "auto"."""
+    hx_settings = {"T_out": 550.0, "utility": "auto"}
+    _, info = _run_hx(feed, hx_settings)
+    assert info["utility"] == "cooling_water"
+    assert hx_settings["utility"] == "auto"

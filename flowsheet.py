@@ -1,6 +1,6 @@
 import numbers
 from dataclasses import dataclass
-from units import pbr, heat_exchanger, compressor, separator, mixer
+from units import pbr, heat_exchanger, choose_utility, compressor, separator, mixer
 from stream import Stream
 
 
@@ -59,9 +59,13 @@ def _run_pbr(stream, settings):
 
 
 def _run_hx(stream, settings):
-    """Runs heat_exchanger(); info = {"Q": heat duty in W (> 0 if the stream is heated)}."""
+    """Runs heat_exchanger(); info = {"Q": heat duty in W (> 0 if the stream is heated), "utility": the utility actually used (auto is accepted)}."""
+    utility = settings.get("utility", "cooling_water")
+    if utility == "auto":
+        utility = choose_utility(stream.T, settings["T_out"])
+    settings = {**settings, "utility": utility}
     stream_out, Q = heat_exchanger(stream, **settings)
-    info = {"Q": Q}
+    info = {"Q": Q, "utility": utility}
 
     return stream_out, info
 
