@@ -9,8 +9,6 @@ from designs import (
     design_3,
     FEED_DEFAULTS,
     DESIGN_1_DEFAULTS,
-    DESIGN_2_DEFAULTS,
-    DESIGN_3_DEFAULTS,
 )
 from flowsheet import run_flowsheet
 from constants import SCHEDULE_40_ID, SPECIES

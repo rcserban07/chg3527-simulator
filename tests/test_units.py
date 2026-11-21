@@ -11,8 +11,10 @@ from units import (
     separator,
     mixer,
     choose_utility,
+    pressure_too_low,
 )
 from stream import Stream
+from constants import P_MIN, SCHEDULE_40_ID
 
 LABELS = ["dFA", "dFB", "dFC", "dFD", "dFE", "dFF", "dFG", "dFI", "dTdW", "dPdW"]
 
@@ -251,3 +253,24 @@ def test_choose_utility_rejects_impossible_target():
     """320 → 250 K raises ValueError: even refrigerant can only cool to 278.15 K."""
     with pytest.raises(ValueError, match="No utility"):
         choose_utility(320, 250)
+
+
+def test_pressure_too_low_is_zero_at_P_MIN():
+    """pressure_too_low returns 0 when y[9] = P_MIN, and is negative below it."""
+    y = np.zeros(10)
+    y[9] = P_MIN
+    assert pressure_too_low(0, y) == pytest.approx(0)
+    y[9] = P_MIN - 1
+    assert pressure_too_low(0, y) < 0
+
+
+def test_pbr_raises_when_pressure_collapses(feed):
+    """The full feed through one 1" tube collapses the pressure: pbr raises ValueError mentioning pressure."""
+    with pytest.raises(ValueError, match="dropped below"):
+        pbr(feed, 100, "b", SCHEDULE_40_ID[1])
+
+
+def test_pbr_pressure_check_also_isothermal(feed):
+    """The pressure check also applies in isothermal mode."""
+    with pytest.raises(ValueError, match="dropped below"):
+        pbr(feed, 100, "b", SCHEDULE_40_ID[1], isothermal=True)

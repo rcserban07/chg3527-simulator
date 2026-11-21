@@ -14,6 +14,7 @@ from constants import (
     COMPRESSOR_MAX_DP,
     PBR_MAX_P,
     SPECIES,
+    P_MIN,
 )
 from stream import Stream
 
@@ -114,6 +115,15 @@ too_hot.terminal = True  # stops integrating once too_hot reaches 0
 too_hot.direction = 1
 
 
+def pressure_too_low(W, y, *args):
+    """Computes and returns P - P_MIN, which is 0 when the pressure reaches P_MIN (solve_ivp event)."""
+    return y[9] - P_MIN
+
+
+pressure_too_low.terminal = True
+pressure_too_low.direction = -1
+
+
 def pbr(stream_in, W, catalyst, D, U=0.0, Ta=300.0, membrane=False, isothermal=False):
     """
     Integrates the governing equations (to find the molar flow rates, the temperature, and the pressure) from W = 0 to W = W kg
@@ -137,6 +147,7 @@ def pbr(stream_in, W, catalyst, D, U=0.0, Ta=300.0, membrane=False, isothermal=F
     Raises:
         ValueError if the stream's temperature is higher than the maximum catalyst temperature
         RuntimeError if it cannot find a solution to the equation
+        ValueError if the pressure falls to P_MIN (bed infeasible: pressure drop too high)
     """
     # important preliminary check to avoid wasting computation
     if stream_in.T > T_MAX_CATALYST:
@@ -156,12 +167,18 @@ def pbr(stream_in, W, catalyst, D, U=0.0, Ta=300.0, membrane=False, isothermal=F
         args=(catalyst, D, U, Ta, membrane, isothermal),
         # linearly spaced W values (where solve_ivp stores the profile)
         t_eval=np.linspace(0, W, 200),
-        events=None if isothermal else too_hot,
+        events=[pressure_too_low] if isothermal else [too_hot, pressure_too_low],
     )
 
     # 3. fail check
     if not sol.success:
         raise RuntimeError(f"PBR integration failed: {sol.message}")
+
+    if len(sol.t_events[-1]) > 0:
+        raise ValueError(
+            f"Pressure dropped below {P_MIN / 1e5:.0f} bar at W = {sol.t_events[-1][0]:.3f} kg. "
+            "Tubes may be too narrow for this flow."
+        )
 
     # 4. outlet stream: the event point if T hit the limit, else the end of the bed
     if sol.status == 1:
