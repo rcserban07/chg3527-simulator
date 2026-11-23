@@ -172,3 +172,40 @@ def test_design_3_defaults_run():
     d = design_3()
     result = run_flowsheet(d.feed, d.steps)
     assert len(result.records) == len(d.steps)
+
+
+def test_design_2_no_interstage_separator_by_default():
+    """With separate_D False, the steps before the final separation train are pbr, hx, pbr."""
+    d = design_2()
+    assert d.steps[0][0] == "pbr"
+    assert d.steps[1][0] == "hx"
+
+
+def test_design_2_separates_D_between_beds():
+    """separate_D True gives pbr, hx, separator(D), pbr, then the final separation train."""
+    d = design_2({"separate_D": True})
+    assert d.steps[0][0] == "pbr"
+    assert d.steps[1][0] == "hx"
+    assert d.steps[2] == ("separator", {"species": "D"})
+    assert d.steps[3][0] == "pbr"
+
+
+def test_design_3_separates_D_after_each_cooler():
+    """With 3 beds and separate_D True: pbr, hx, sep(D), pbr, hx, sep(D), pbr, then the final train."""
+    d = design_3({"separate_D": True})
+    end = d.steps.index(("separator", {"species": "F"}))
+    names = [name for name, _ in d.steps[:end]]
+    assert names == ["pbr", "hx", "separator", "pbr", "hx", "separator", "pbr"]
+    assert d.steps[2] == ("separator", {"species": "D"})
+
+
+def test_design_2_separation_lowers_bed2_feed():
+    """After the run, bed 2's inlet total flow (F_T) is lower with separate_D than without."""
+    flows = []
+    for sep in (False, True):
+        d = design_2({"separate_D": sep})
+        result = run_flowsheet(d.feed, d.steps)
+        beds = [r for r in result.records if r["name"] == "pbr"]
+        flows.append(beds[1]["inlet"].F_T)
+    assert flows[1] < flows[0]
+    assert d.steps[2] == ("separator", {"species": "D"})

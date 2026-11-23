@@ -59,6 +59,7 @@ DESIGN_2_DEFAULTS = {
     "T2_in": 600.0,  # bed 2 inlet T, set by the heat exchanger (K)
     "E_inject": 0.0,  # fresh E added before bed 2 (mol/s per train); 0 = none
     "membrane2": False,  # membrane on bed 2 (must stay ≤ 573 K)
+    "separate_D": False,
 }
 
 DESIGN_3_DEFAULTS = {
@@ -66,6 +67,7 @@ DESIGN_3_DEFAULTS = {
     "W_beds": (100.0, 100.0, 100.0),  # catalyst per bed (kg); one entry per bed
     "D": 0.9,  # vessel diameter (m), one of PBR_DIAMETERS
     "T_inter": 600.0,  # inlet T of beds 2, 3, ... (K)
+    "separate_D": False,
 }
 
 
@@ -185,11 +187,13 @@ def design_1(params=None):
 def design_2(params=None):
     """
     Design 2: two cooled multitubular PBRs in series, a heat exchanger between them
-    (utility chosen automatically), optional fresh E injected before bed 2, then the separation train.
+    (utility chosen automatically), optional separation of D before bed 2,
+    optional fresh E injected before bed 2, then the separation train.
 
     Arguments:
         params: dict overriding any of DESIGN_2_DEFAULTS (None = all defaults);
                 "W1" and "W2" are TOTAL catalyst per reactor, split equally between tubes
+        "separate_D": True to separate D (sold) between the beds, which lowers bed 2's feed
 
     Returns:
         Design
@@ -205,6 +209,8 @@ def design_2(params=None):
         _pbr_step(p["W1"], p["catalyst"], p["nps1"], p["n_tubes1"], p["coolant1"]),
         ("hx", hx_settings),
     ]
+    if p["separate_D"]:
+        steps.append(("separator", {"species": "D"}))
     if p["E_inject"] > 0.0:
         flow = np.zeros(len(SPECIES))
         flow[SPECIES.index("E")] = p["E_inject"]
@@ -229,7 +235,8 @@ def design_2(params=None):
 def design_3(params=None):
     """
     Design 3: adiabatic PBRs in series (no jackets, one large vessel each), a heat exchanger
-    after every bed except the last (utility chosen automatically), then the separation train.
+    after every bed except the last (utility chosen automatically), a separator for D after each heat exchanger
+    if there's separation (p["separate_D"] is True), then the separation train.
 
     Arguments:
         params: dict overriding any of DESIGN_3_DEFAULTS (None = all defaults);
@@ -252,6 +259,8 @@ def design_3(params=None):
         steps.append(("pbr", {"W": W, "catalyst": p["catalyst"], "D": p["D"]}))
         if i < len(p["W_beds"]) - 1:
             steps.append(("hx", {"T_out": p["T_inter"], "utility": "auto"}))
+            if p["separate_D"]:
+                steps.append(("separator", {"species": "D"}))
 
     steps += _separation_steps(p)
 
