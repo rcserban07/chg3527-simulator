@@ -10,6 +10,8 @@ from constants import (
 from units import iC, iF, iI
 from flowsheet import last_bed
 
+TOL = 1e-9
+
 
 def _check(value, limit, ok):
     """Packs one constraint result into a dict."""
@@ -35,6 +37,7 @@ def check_constraints(result, feed, n_trains=1):
         - C fraction is measured at the outlet of the last packed bed (separators don't count)
         - inert fraction is measured at the feed only
     """
+
     checks = {}
 
     last = last_bed(result)
@@ -52,7 +55,7 @@ def check_constraints(result, feed, n_trains=1):
     # =====================================================================================
 
     I_feed = feed.y[iI]
-    checks["inert_fraction"] = _check(I_feed, I_MIN, I_feed >= I_MIN)
+    checks["inert_fraction"] = _check(I_feed, I_MIN, I_feed >= I_MIN * (1 - TOL))
 
     # =====================================================================================
 
@@ -94,7 +97,9 @@ def check_constraints(result, feed, n_trains=1):
     for record in result.records:
         if record["name"] == "pbr":
             max_feed = max(max_feed, record["inlet"].F_T)
-    checks["pbr_feed_flow"] = _check(max_feed, PBR_MAX_FEED, max_feed <= PBR_MAX_FEED)
+    checks["pbr_feed_flow"] = _check(
+        max_feed, PBR_MAX_FEED, max_feed <= PBR_MAX_FEED * (1 + TOL)
+    )
 
     return checks
 

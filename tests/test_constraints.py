@@ -1,7 +1,7 @@
 import pytest
 from constraints import check_constraints, all_satisfied
 from flowsheet import run_flowsheet
-from stream import Stream
+from stream import Stream, make_feed
 
 
 def test_constraints_production_fails_single_train(flowsheet_test_run, feed):
@@ -72,3 +72,12 @@ def test_constraints_feed_flow_uses_total_reactor_inlet(feed, pbr_settings):
     checks = check_constraints(run, big_feed)
     assert checks["pbr_feed_flow"]["value"] == pytest.approx(big_feed.F_T)
     assert not checks["pbr_feed_flow"]["ok"]
+
+
+def test_constraints_inert_exactly_at_minimum_passes(pbr_settings):
+    """A feed built with exactly 12 % inert (make_feed, E/A = 2.4) passes the inert check despite rounding."""
+    steps = [("pbr", pbr_settings)]
+    feed = make_feed(250 * 0.88 / 4.4, 2.4, 0.12, 582.0, 50e5)
+    run = run_flowsheet(feed, steps)
+    checks = check_constraints(run, feed)
+    assert checks["inert_fraction"]["ok"]

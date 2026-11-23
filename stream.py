@@ -50,7 +50,7 @@ def make_feed(F_A, E_to_A, inert_fraction, T, P, B_to_A=1.0):
         ValueError if F_A ≤ 0, E_to_A < 0, B_to_A < 0, or inert_fraction is outside [0, 1)
 
     Notes:
-        - I = x·N / (1 − x), with N = F_A + F_B + F_E, so that y_I is exactly inert_fraction
+        - I = x·N / (1 - x), with N = F_A + F_B + F_E, so that y_I is exactly inert_fraction
         - the 12 % minimum inert is a constraint, checked by check_constraints, not here
     """
     if F_A <= 0:
