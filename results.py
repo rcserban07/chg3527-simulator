@@ -49,6 +49,13 @@ PANELS = [
     ("profit", "Profit (M\\$/yr)", 1e-6, None),
 ]
 
+NICE_NAMES = {
+    "cooling_water": "Cooling water",
+    "refrigerant": "Refrigerant",
+    "coolant": "Coolant",
+    "nps": "Tube size (NPS, in)",
+}
+
 
 def plot_sweep(df, x, path, x_label=None, group=None):
     """
@@ -74,7 +81,7 @@ def plot_sweep(df, x, path, x_label=None, group=None):
     for ax, (col, label, scale, limit) in zip(axes.flat, PANELS):
         for value, sub in groups:
             sub = sub.sort_values(x)
-            line_label = None if group is None else f"{group} = {value}"
+            line_label = None if group is None else NICE_NAMES.get(value, str(value))
             (line,) = ax.plot(sub[x], sub[col] * scale, marker="o", label=line_label)
             bad = sub[~sub["feasible"].astype(bool)]
             ax.plot(
@@ -88,7 +95,7 @@ def plot_sweep(df, x, path, x_label=None, group=None):
             ax.axhline(limit, linestyle="--", color="grey")
         ax.set_ylabel(label)
     if group is not None:
-        axes[0, 0].legend()
+        axes[0, 0].legend(title=NICE_NAMES.get(group, group), alignment="left")
     for ax in axes[2]:
         ax.set_xlabel(x_label or x)
     Path(path).parent.mkdir(parents=True, exist_ok=True)

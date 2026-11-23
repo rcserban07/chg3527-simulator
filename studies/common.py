@@ -34,3 +34,10 @@ def tubes_for_length(W, nps, catalyst, L=TUBE_LENGTH):
     V = W / rho_b
     A_tube = math.pi * SCHEDULE_40_ID[nps] ** 2 / 4
     return math.ceil(V / (A_tube * L))
+
+
+REF_1 = {  # reference design for the parameter studies (10" tubes, chosen in study 3)
+    **BASE_1,
+    "nps": 10,
+    "n_tubes": tubes_for_length(BASE_1["W"], 10, BASE_1["catalyst"]),
+}
