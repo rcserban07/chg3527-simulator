@@ -1,7 +1,10 @@
 import pytest
 import pandas as pd
+import matplotlib.pyplot as plt
 from units import pbr, iF
-from results import sol_to_dataframe, export_tables
+from results import sol_to_dataframe, export_tables, plot_sweep
+from sweep import sweep, grid
+from designs import design_1
 
 
 def test_sol_to_dataframe_shape_and_columns(feed):
@@ -37,3 +40,41 @@ def test_export_tables_creates_sheets(tmp_path):
     path = tmp_path / "tests.xlsx"
     export_tables(tables, path)
     assert pd.ExcelFile(path).sheet_names == ["one", "two"]
+
+
+def test_plot_sweep_saves_file(tmp_path):
+    """plot_sweep writes a PNG at the given path."""
+    df = sweep(design_1, grid(nps=[2, 6], coolant=["cooling_water", "refrigerant"]))
+    path = tmp_path / "plot.png"
+    fig = plot_sweep(df, "nps", path, x_label="Tube size (NPS, in)")
+    assert path.is_file()
+    plt.close(fig)
+
+
+def test_plot_sweep_has_six_panels(tmp_path):
+    """The figure has 6 axes."""
+    df = sweep(design_1, grid(nps=[2, 6], coolant=["cooling_water", "refrigerant"]))
+    path = tmp_path / "plot.png"
+    fig = plot_sweep(df, "nps", path, x_label="Tube size (NPS, in)")
+    assert len(fig.axes) == 6
+    plt.close(fig)
+
+
+def test_plot_sweep_skips_failed_runs(tmp_path):
+    """A sweep containing a failed run (pressure collapse) still plots without error."""
+    df = sweep(design_1, [{"nps": 6}, {"nps": 1, "n_tubes": 1}])
+    assert df["error"].notna().any()  # make sure one run really failed
+    fig = plot_sweep(df, "nps", tmp_path / "plot.png")
+    assert (tmp_path / "plot.png").is_file()
+    plt.close(fig)
+
+
+def test_plot_sweep_one_line_per_group(tmp_path):
+    """With group="coolant" and two coolants, the first panel has two lines."""
+    df = sweep(design_1, grid(nps=[2, 6], coolant=["cooling_water", "refrigerant"]))
+    fig = plot_sweep(df, "nps", tmp_path / "plot.png", group="coolant")
+
+    ax = fig.axes[0]
+    labelled = [l for l in ax.get_lines() if not l.get_label().startswith("_")]
+    assert len(labelled) == 2
+    plt.close(fig)

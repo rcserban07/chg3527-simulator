@@ -1,5 +1,8 @@
 import pytest
 import numpy as np
+import matplotlib
+
+matplotlib.use("Agg")
 from stream import Stream, make_feed
 from units import pbr, separator
 from flowsheet import run_flowsheet
