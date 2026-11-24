@@ -1,6 +1,7 @@
 import pandas as pd
-from studies.common import F_A_for_total, tubes_for_length, BEST_2, OUTPUTS, FINAL_2
+from studies.common import BEST_2, OUTPUTS, FINAL_2
 from designs import design_2
+from simulator import prepare
 from sweep import evaluate
 from results import export_tables, plot_system_profile, export_design
 from flowsheet import run_flowsheet
@@ -25,12 +26,8 @@ def step(p, key, kind):
 
 
 def build(p):
-    """Design 2 built from p, with F_A (total feed 250 mol/s) and the tube counts (3 m tubes) added."""
-    q = dict(p)
-    q["F_A"] = F_A_for_total(q["E_to_A"], q["inert_fraction"], q["B_to_A"])
-    q["n_tubes1"] = tubes_for_length(q["W1"], q["nps1"], q["catalyst"])
-    q["n_tubes2"] = tubes_for_length(q["W2"], q["nps2"], q["catalyst"])
-    return design_2(q)
+    """Design 2 built from p, with F_A (total feed 250 mol/s) and the tube counts (3 m tubes) added by prepare()."""
+    return design_2(prepare("design_2", p))
 
 
 def run(p):

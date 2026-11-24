@@ -2,32 +2,10 @@ import matplotlib
 
 matplotlib.use("Agg")  # scripts only save files
 
-import math
 from pathlib import Path
-from constants import CATALYSTS, SCHEDULE_40_ID
+from designs import FEED_TOTAL, TUBE_LENGTH, tubes_for_length, F_A_for_total  # noqa: F401 (re-exported for the studies)
 
 OUTPUTS = Path(__file__).resolve().parents[2] / "outputs"
-
-FEED_TOTAL = 250.0  # mol/s, the reactor feed cap
-TUBE_LENGTH = 3.0  # m, design basis for multitubular reactors
-
-
-def tubes_for_length(W, nps, catalyst, L=TUBE_LENGTH):
-    """
-    Number of Schedule 40 tubes needed to hold W kg of catalyst in tubes about L m long.
-
-    n = ceil(V / (A_tube · L)), with V = W / rho_b and A_tube = pi·D²/4.
-    Rounded up, so the actual tubes are slightly shorter than L.
-    """
-    rho_b = CATALYSTS[catalyst]["rho_c"] * (1 - CATALYSTS[catalyst]["porosity"])
-    V = W / rho_b
-    A_tube = math.pi * SCHEDULE_40_ID[nps] ** 2 / 4
-    return math.ceil(V / (A_tube * L))
-
-
-def F_A_for_total(E_to_A, inert_fraction, B_to_A=1.0, total=FEED_TOTAL):
-    """F_A (mol/s) that gives a total feed of `total` for the given ratios and inert fraction."""
-    return total * (1 - inert_fraction) / (1 + B_to_A + E_to_A)
 
 
 BASE_1 = {  # feasible reference for design 1 (from the optimization)

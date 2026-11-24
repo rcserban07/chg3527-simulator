@@ -1,8 +1,9 @@
+import math
 from dataclasses import dataclass
 
 import numpy as np
 from stream import Stream, make_feed
-from constants import UTILITIES, SCHEDULE_40_ID, SPECIES, PBR_DIAMETERS
+from constants import UTILITIES, SCHEDULE_40_ID, SPECIES, PBR_DIAMETERS, CATALYSTS, PBR_MAX_FEED
 
 
 @dataclass
@@ -69,6 +70,28 @@ DESIGN_3_DEFAULTS = {
     "T_inter": 600.0,  # inlet T of beds 2, 3, ... (K)
     "separate_D": False,
 }
+
+
+FEED_TOTAL = PBR_MAX_FEED  # mol/s, default total reactor feed (the 250 mol/s cap)
+TUBE_LENGTH = 3.0  # m, design basis for multitubular reactors
+
+
+def tubes_for_length(W, nps, catalyst, L=TUBE_LENGTH):
+    """
+    Number of Schedule 40 tubes needed to hold W kg of catalyst in tubes about L m long.
+
+    n = ceil(V / (A_tube · L)), with V = W / rho_b and A_tube = pi·D²/4.
+    Rounded up, so the actual tubes are slightly shorter than L.
+    """
+    rho_b = CATALYSTS[catalyst]["rho_c"] * (1 - CATALYSTS[catalyst]["porosity"])
+    V = W / rho_b
+    A_tube = math.pi * SCHEDULE_40_ID[nps] ** 2 / 4
+    return math.ceil(V / (A_tube * L))
+
+
+def F_A_for_total(E_to_A, inert_fraction, B_to_A=1.0, total=FEED_TOTAL):
+    """F_A (mol/s) that gives a total feed of `total` for the given ratios and inert fraction."""
+    return total * (1 - inert_fraction) / (1 + B_to_A + E_to_A)
 
 
 def _merge(defaults, params):

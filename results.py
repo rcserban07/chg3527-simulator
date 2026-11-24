@@ -258,11 +258,12 @@ def _cell(v):
     return v
 
 
-def export_design(design, result, path):
+def design_tables(design, result):
     """
-    Writes everything about one design run to an Excel workbook.
+    Every result table of one design run, as used by export_design and the notebook.
 
-    Sheets:
+    Returns:
+        dict of sheet name -> DataFrame, in this order:
         parameters   every design parameter (name, value, unit)
         constraints  each constraint: name, value, limit, ok
         performance  conversion, yield, selectivity, y_C, production, catalyst
@@ -292,14 +293,20 @@ def export_design(design, result, path):
     )
     economics = pd.concat([annual, capital_rows], ignore_index=True)
 
-    export_tables(
-        {
-            "parameters": parameters,
-            "constraints": constraints,
-            "performance": performance_table,
-            "economics": economics,
-            "streams": stream_table(result),
-            "profile": system_profile(result),
-        },
-        path,
-    )
+    return {
+        "parameters": parameters,
+        "constraints": constraints,
+        "performance": performance_table,
+        "economics": economics,
+        "streams": stream_table(result),
+        "profile": system_profile(result),
+    }
+
+
+def export_design(design, result, path):
+    """
+    Writes everything about one design run to an Excel workbook, one sheet per table of design_tables.
+
+    Sheets: parameters, constraints, performance, economics, streams, profile
+    """
+    export_tables(design_tables(design, result), path)

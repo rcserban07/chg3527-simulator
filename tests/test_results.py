@@ -9,6 +9,7 @@ from results import (
     system_profile,
     stream_table,
     export_design,
+    design_tables,
     F_COLUMNS,
 )
 from sweep import sweep, grid
@@ -201,4 +202,10 @@ def test_export_design_parameters_include_overrides(tmp_path):
     export_design(d, result, path)
     sheet = pd.read_excel(path, sheet_name="parameters")
     assert sheet.loc[sheet["name"] == "W2", "value"].iloc[0] == pytest.approx(3000.0)
+
+
+def test_design_tables_match_workbook_sheets(d2_sep_run):
+    """design_tables returns the six tables, in the order of the workbook sheets."""
+    d, result = d2_sep_run
+    assert list(design_tables(d, result)) == SHEETS
 
