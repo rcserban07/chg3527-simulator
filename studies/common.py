@@ -49,17 +49,22 @@ REF_1 = {  # reference design for the parameter studies (10" tubes, chosen in st
     "n_tubes": tubes_for_length(BASE_1["W"], 10, BASE_1["catalyst"]),
 }
 
-BEST_2 = {  # Design 2 + D separation, best case from study 4
-    "E_to_A": 1.6,
+BEST_2 = {  # Design 2 + D separation, best case from study 4 (wide grids)
+    "E_to_A": 1.2,
     "B_to_A": 1.0,
     "inert_fraction": 0.12,
     "catalyst": "b",
     "separate_D": True,
-    "T_in": 500.0,
-    "T2_in": 520.0,
-    "nps1": 10,
+    "T_in": 380.0,
+    "T2_in": 380.0,
+    "nps1": 12,
     "nps2": 12,
-    "W1": 400.0,
-    "W2": 400.0,
+    "W1": 800.0,
+    "W2": 2000.0,
     "coolant2": None,
 }
+
+FINAL_2 = {
+    **BEST_2,
+    "W2": 3000.0,
+}  # final design: BEST_2 + stopping rule (0.5 % threshold)

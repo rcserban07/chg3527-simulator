@@ -17,10 +17,10 @@ FEED = {key: REF_1[key] for key in ("E_to_A", "B_to_A", "inert_fraction", "catal
 
 sets_1 = []
 for g in grid(
-    nps=[6, 8, 10, 12],
-    T_in=[500, 520, 540, 560, 580],
-    E_to_A=[1.4, 1.6, 1.8, 2.0],
-    W=[300, 400, 600],
+    nps=[8, 12, 16, 20, 24],
+    T_in=[380, 420, 460, 500],
+    E_to_A=[1.0, 1.2, 1.4, 1.6],
+    W=[600, 1000, 2000],
 ):
     p = {**REF_1, **g}
     p["F_A"] = F_A_for_total(p["E_to_A"], p["inert_fraction"], p["B_to_A"])
@@ -31,15 +31,15 @@ d1 = sweep(design_1, sets_1)
 sets_2 = []
 for separate, total in [(False, 230.0), (True, 250.0)]:
     for g in grid(
-        nps1=[10, 12],
-        nps2=[12, 16],
+        nps1=[8, 10, 12],
         coolant2=["cooling_water", None],
-        T_in=[500, 540],
-        T2_in=[480, 520, 560],
-        W1=[300, 400],
-        W2=[200, 400],
+        T_in=[380, 420, 460],
+        T2_in=[380, 420, 460],
+        W1=[400, 800],
+        W2=[600, 2000],
+        E_to_A=[1.2, 1.4, 1.6],
     ):
-        p = {**FEED, **g, "separate_D": separate}
+        p = {**FEED, **g, "nps2": 12, "separate_D": separate}
         p["F_A"] = F_A_for_total(
             p["E_to_A"], p["inert_fraction"], p["B_to_A"], total=total
         )
@@ -51,13 +51,14 @@ d2 = sweep(design_2, sets_2)
 sets_3 = []
 for separate, total in [(False, 240.0), (True, 250.0)]:
     for g in grid(
-        n_beds=[2, 3, 4, 5, 6],
-        T_in=[480, 520, 560, 600],
-        T_inter=[480, 520, 560, 600],
-        E_to_A=[1.6, 2.0, 2.4],
+        n_beds=[2, 3, 4],
+        D=[0.9, 1.2],
+        T_in=[380, 420, 460, 500],
+        T_inter=[400, 440, 480, 520],
+        E_to_A=[1.2, 1.4, 1.6],
     ):
         n = g.pop("n_beds")
-        p = {**FEED, **g, "W_beds": tuple([400.0] * n), "separate_D": separate}
+        p = {**FEED, **g, "W_beds": tuple([2000.0] * n), "separate_D": separate}
         p["F_A"] = F_A_for_total(
             p["E_to_A"], p["inert_fraction"], p["B_to_A"], total=total
         )
