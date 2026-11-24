@@ -2,6 +2,11 @@ import pandas as pd
 from constants import SPECIES
 from pathlib import Path
 import matplotlib.pyplot as plt
+from constraints import check_constraints
+from metrics import performance
+from economics import capital_cost, annual_economics
+
+F_COLUMNS = [f"F_{s}" for s in SPECIES]
 
 
 def sol_to_dataframe(sol):
@@ -14,7 +19,7 @@ def sol_to_dataframe(sol):
     Returns:
         pandas DataFrame with columns W_kg, F_A ... F_I (mol/s), T_K, P_Pa, P_bar
     """
-    columns = [f"F_{s}" for s in SPECIES] + ["T_K", "P_Pa"]
+    columns = F_COLUMNS + ["T_K", "P_Pa"]
     df = pd.DataFrame(sol.y.T, columns=columns)
     df.insert(0, "W_kg", sol.t)
     df["P_bar"] = df["P_Pa"] / 1e5
@@ -102,3 +107,199 @@ def plot_sweep(df, x, path, x_label=None, group=None):
     fig.savefig(path, dpi=200, bbox_inches="tight")
 
     return fig
+
+
+def system_profile(result):
+    """
+    Profiles of every packed bed of a flowsheet, stitched end to end for the whole reactor system.
+
+    Arguments:
+        result: FlowsheetResult
+
+    Returns:
+        pandas DataFrame, one row per stored point, with columns:
+            bed (1, 2, ...), W_cum_kg (cumulative catalyst mass, all tubes, from the first bed inlet),
+            F_A ... F_I (mol/s, whole reactor), T_K, P_bar, y_C (-)
+
+    Notes:
+        - sol of each bed describes one tube: flows and W are multiplied by n_tubes, T and P are not
+        - steps between beds (heat exchangers, separators, mixers) have no catalyst; they show up as
+          a jump between the last row of one bed and the first row of the next
+    """
+    tables = []
+    offset = 0.0
+    bed = 0
+    for record in result.records:
+        if record["name"] == "pbr":
+            bed += 1
+            n = record["info"]["n_tubes"]
+            df = sol_to_dataframe(record["info"]["sol"])
+            df[F_COLUMNS] = df[F_COLUMNS] * n
+            df["W_cum_kg"] = offset + df["W_kg"] * n
+            df["bed"] = bed
+            df["y_C"] = df["F_C"] / df[F_COLUMNS].sum(axis=1)
+            tables.append(df)
+            offset += record["info"]["W_total"]
+    stack = pd.concat(tables, ignore_index=True)
+
+    return stack[["bed", "W_cum_kg"] + F_COLUMNS + ["T_K", "P_bar", "y_C"]]
+
+
+def plot_system_profile(result, path, species=("A", "B", "C", "D", "E", "F", "G")):
+    """
+    Saves a 4-panel profile figure of the whole reactor system against cumulative catalyst mass.
+
+    Panels: molar flows of the chosen species, temperature (with the 650 K limit),
+    pressure (bar), y_C (%, with the 1 % limit). Dotted vertical lines mark the boundaries
+    between beds, where the heat exchanger, separator and/or mixer act.
+
+    Returns:
+        the matplotlib Figure
+    """
+    prof = system_profile(result)
+    fig, axes = plt.subplots(2, 2, sharex=True, figsize=(11, 8))
+    ax_F, ax_T = axes[0, 0], axes[0, 1]
+    ax_P, ax_C = axes[1, 0], axes[1, 1]
+    for bed, sub in prof.groupby("bed"):
+        W = sub["W_cum_kg"]
+
+        for i, s in enumerate(species):
+            ax_F.plot(
+                W, sub[f"F_{s}"], color=f"C{i}", label=f"$F_{s}$" if bed == 1 else None
+            )
+
+        ax_T.plot(W, sub["T_K"], color="C0")
+        ax_P.plot(W, sub["P_bar"], color="C0")
+        ax_C.plot(W, sub["y_C"] * 100, color="C0")
+
+        if bed < prof["bed"].max():
+            boundary = W.iloc[-1]
+            for ax in axes.flat:
+                ax.axvline(boundary, linestyle=":", color="grey")
+
+    ax_T.axhline(650.0, linestyle="--", color="grey")
+    ax_C.axhline(1.0, linestyle="--", color="grey")
+
+    ax_F.set_ylabel("Molar flow (mol/s)")
+    ax_T.set_ylabel("Temperature (K)")
+    ax_P.set_ylabel("Pressure (bar)")
+    ax_C.set_ylabel("$y_C$ (%)")
+    ax_F.legend(ncol=2, fontsize="small")
+    for ax in (ax_P, ax_C):
+        ax.set_xlabel("Cumulative catalyst mass (kg)")
+
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=200, bbox_inches="tight")
+
+    return fig
+
+
+def stream_table(result):
+    """
+    Outlet of every step of a flowsheet, plus the stream each separator removes.
+
+    Returns:
+        pandas DataFrame, one row per step, with columns:
+            step (1, 2, ...), unit, T_K, P_bar, F_total (mol/s), F_A ... F_I (mol/s, outlet),
+            removed_species, removed_flow (mol/s), removed_to ("sold" or "recycled")
+        the removed_* columns are empty for steps that are not separators
+    """
+    rows = []
+    for i, record in enumerate(result.records, start=1):
+        out = record["outlet"]
+        row = {
+            "step": i,
+            "unit": record["name"],
+            "T_K": out.T,
+            "P_bar": out.P / 1e5,
+            "F_total": out.F_T,
+            **{f"F_{s}": f for s, f in zip(SPECIES, out.F)},
+        }
+        if record["name"] == "separator":
+            row.update(
+                removed_species=record["settings"]["species"],
+                removed_flow=record["info"]["separated"].F_T,
+                removed_to="recycled" if record["info"]["recycle"] else "sold",
+            )
+        else:
+            row.update(removed_species=None, removed_flow=None, removed_to=None)
+
+        rows.append(row)
+
+    return pd.DataFrame(rows)
+
+
+PARAM_UNITS = {  # units shown in the parameters sheet of export_design ("-" if not listed)
+    "F_A": "mol/s",
+    "E_inject": "mol/s",
+    "T_in": "K",
+    "T2_in": "K",
+    "T_inter": "K",
+    "P_in": "Pa",
+    "W": "kg",
+    "W1": "kg",
+    "W2": "kg",
+    "W_beds": "kg",
+    "nps": "in",
+    "nps1": "in",
+    "nps2": "in",
+    "D": "m",
+}
+
+
+def _cell(v):
+    """Value as it should appear in an Excel cell: yes/no for booleans, "none" for None, text for tuples."""
+    if isinstance(v, bool):  # before numbers: True is also an int in Python
+        return "yes" if v else "no"
+    if v is None:
+        return "none"
+    if isinstance(v, tuple):
+        return str(v)
+    return v
+
+
+def export_design(design, result, path):
+    """
+    Writes everything about one design run to an Excel workbook.
+
+    Sheets:
+        parameters   every design parameter (name, value, unit)
+        constraints  each constraint: name, value, limit, ok
+        performance  conversion, yield, selectivity, y_C, production, catalyst
+        economics    annual figures ($/yr, kg/yr) and capital costs ($)
+        streams      stream_table(result)
+        profile      system_profile(result)
+    """
+    checks = check_constraints(result, design.feed, design.n_trains)
+    metrics = performance(result, design.feed, design.n_trains)
+    capital = capital_cost(result, design.n_trains)
+    annual_data = annual_economics(result, design.feed, design.n_trains)
+    parameters = pd.DataFrame(
+        [(k, _cell(v), PARAM_UNITS.get(k, "-")) for k, v in design.params.items()],
+        columns=["name", "value", "unit"],
+    )
+    constraints = pd.DataFrame(
+        [(name, c["value"], c["limit"], c["ok"]) for name, c in checks.items()],
+        columns=["constraint", "value", "limit", "ok"],
+    )
+    performance_table = pd.DataFrame(
+        list(metrics.items()), columns=["quantity", "value"]
+    )
+    annual = pd.DataFrame(list(annual_data.items()), columns=["quantity", "value"])
+    capital_rows = pd.DataFrame(
+        [("capital: " + k, v) for k, v in capital.items()],
+        columns=["quantity", "value"],
+    )
+    economics = pd.concat([annual, capital_rows], ignore_index=True)
+
+    export_tables(
+        {
+            "parameters": parameters,
+            "constraints": constraints,
+            "performance": performance_table,
+            "economics": economics,
+            "streams": stream_table(result),
+            "profile": system_profile(result),
+        },
+        path,
+    )
