@@ -45,13 +45,13 @@ def test_rhs_no_membrane(rhs_state, rhs_expected):
 
 def test_rhs_with_membrane(rhs_state, rhs_expected):
     mem = rhs_expected.copy()
-    mem[iD] = 11.3755
+    mem[iD] = 11.3110
     check("membrane", rhs(0, rhs_state, "b", 0.9, 2000, 393.15, True), mem)
 
 
 def test_rhs_adiabatic(rhs_state, rhs_expected):
     adiab = rhs_expected.copy()
-    adiab[8] = -18.6642
+    adiab[8] = -18.5496
     check("U=0", rhs(0, rhs_state, "b", 0.9, 0, 393.15, False), adiab)
 
 
@@ -67,7 +67,7 @@ def test_inert_unreacted(feed, adiabatic_run):
 
 def test_pbr_stops_at_catalyst_limit(adiabatic_run):
     out, _, W_limit = adiabatic_run
-    assert W_limit == pytest.approx(17.357, rel=1e-3)
+    assert W_limit == pytest.approx(18.085, rel=1e-3)
     assert out.T == pytest.approx(650.0)
 
 

@@ -6,19 +6,19 @@ from stream import Stream, make_feed
 
 def test_constraints_production_fails_single_train(flowsheet_test_run, feed):
     checks = check_constraints(flowsheet_test_run, feed)
-    assert checks["production"]["value"] == pytest.approx(9.983, rel=1e-3)
+    assert checks["production"]["value"] == pytest.approx(8.6768, rel=1e-3)
     assert not checks["production"]["ok"]
 
 
 def test_constraints_production_scales_with_trains(flowsheet_test_run, feed):
     checks = check_constraints(flowsheet_test_run, feed, 4)
-    assert checks["production"]["value"] == pytest.approx(39.93, rel=1e-2)
+    assert checks["production"]["value"] == pytest.approx(34.71, rel=1e-2)
     assert checks["production"]["ok"]
 
 
 def test_constraints_C_fraction_at_last_bed(flowsheet_test_run, feed):
     checks = check_constraints(flowsheet_test_run, feed)
-    assert checks["C_fraction"]["value"] == pytest.approx(0.050735, rel=1e-4)
+    assert checks["C_fraction"]["value"] == pytest.approx(0.033803, rel=1e-4)
     assert not checks["C_fraction"]["ok"]
 
 

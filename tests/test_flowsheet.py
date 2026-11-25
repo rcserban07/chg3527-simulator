@@ -17,7 +17,7 @@ from stream import Stream
 def test_run_pbr_flags_limit_hit(feed, pbr_settings):
     _, info = _run_pbr(feed, pbr_settings)
     assert info["hit_limit"]
-    assert info["W_used"] == pytest.approx(17.357, rel=1e-3)
+    assert info["W_used"] == pytest.approx(18.085, rel=1e-3)
 
 
 def test_run_pbr_no_limit_uses_requested_W(feed, pbr_settings):

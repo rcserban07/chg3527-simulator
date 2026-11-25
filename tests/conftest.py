@@ -22,15 +22,15 @@ def rhs_state():
 def rhs_expected():
     return np.array(
         [
-            -5.75418,  # dFA
-            -5.75204,  # dFB
-            5.58326,  # dFC
-            11.5084,  # dFD
+            -5.72192,  # dFA
+            -5.71978,  # dFB
+            5.55100,  # dFC
+            11.4438,  # dFD
             -0.166640,  # dFE
             0.166640,  # dFF
             0.00213926,  # dFG
             0,  # dFI
-            -19.2511,  # dTdW
+            -19.1365,  # dTdW
             -12.3514,  # dPdW
         ]
     )

@@ -8,12 +8,12 @@ from units import iE
 
 def test_capital_catalyst_uses_W_used(flowsheet_test_run):
     costs = capital_cost(flowsheet_test_run)
-    assert costs["catalyst"] == pytest.approx(1_735.7, rel=1e-4)
+    assert costs["catalyst"] == pytest.approx(1_808.5, rel=1e-4)
 
 
 def test_capital_reactor_volume_from_bulk_density(flowsheet_test_run):
     costs = capital_cost(flowsheet_test_run)
-    assert costs["reactors"] == pytest.approx(308.71, rel=1e-4)
+    assert costs["reactors"] == pytest.approx(321.66, rel=1e-4)
 
 
 def test_capital_no_jacket_when_adiabatic(flowsheet_test_run):
@@ -81,7 +81,7 @@ def test_annual_revenue_from_separated_F(
     steps = [("pbr", pbr_settings), ("separator", economic_separator_settings)]
     run = run_flowsheet(feed, steps)
     annual_data = annual_economics(run, feed)
-    assert annual_data["revenue"] == pytest.approx(215_387_301, rel=1e-6)
+    assert annual_data["revenue"] == pytest.approx(187_202_574, rel=1e-6)
 
 
 def test_annual_C_disposal_counts_all_streams(
@@ -90,8 +90,8 @@ def test_annual_C_disposal_counts_all_streams(
     steps = [("pbr", pbr_settings), ("separator", economic_separator_settings)]
     run = run_flowsheet(feed, steps)
     annual_data = annual_economics(run, feed)
-    assert annual_data["C_disposal"] == pytest.approx(22_113_781, rel=1e-6)
-    assert annual_data["C_kg_per_yr"] == pytest.approx(8_845_512, rel=1e-6)
+    assert annual_data["C_disposal"] == pytest.approx(14_426_363, rel=1e-6)
+    assert annual_data["C_kg_per_yr"] == pytest.approx(5_770_545, rel=1e-6)
 
 
 def test_annual_profit_is_revenue_minus_costs(
@@ -100,7 +100,7 @@ def test_annual_profit_is_revenue_minus_costs(
     steps = [("pbr", pbr_settings), ("separator", economic_separator_settings)]
     run = run_flowsheet(feed, steps)
     annual_data = annual_economics(run, feed)
-    assert annual_data["profit"] == pytest.approx(55_179_142, rel=1e-6)
+    assert annual_data["profit"] == pytest.approx(34_681_833, rel=1e-6)
 
 
 def test_annual_scales_with_trains(feed, pbr_settings, economic_separator_settings):
@@ -115,7 +115,7 @@ def test_annual_scales_with_trains(feed, pbr_settings, economic_separator_settin
 
 def test_annual_E_lost_counts_unreacted_E(flowsheet_test_run, feed):
     annual_data = annual_economics(flowsheet_test_run, feed)
-    assert annual_data["E_lost_kg_per_yr"] == pytest.approx(2_416_979, rel=1e-6)
+    assert annual_data["E_lost_kg_per_yr"] == pytest.approx(2_500_033, rel=1e-6)
 
 
 def test_capital_catalyst_scales_with_n_tubes(feed, pbr_settings):

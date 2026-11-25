@@ -48,9 +48,9 @@ def rhs(W, y, catalyst, D, U, Ta, membrane, isothermal=False):
     enthalpies = delta_h(T)
     heat_capacities = cp(T)
 
-    R_1 = (
-        rate_constants[0] * concentration[iA] * concentration[iB]
-        - (concentration[iC] * concentration[iD]) / equilibrium_constant
+    R_1 = rate_constants[0] * (
+        concentration[iA] * concentration[iB]
+        - concentration[iC] * concentration[iD] ** 2 / equilibrium_constant
     )
     R_2 = rate_constants[1] * concentration[iC] * concentration[iE] ** 2
     R_3 = rate_constants[2] * concentration[iC] ** 2

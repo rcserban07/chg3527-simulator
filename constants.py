@@ -55,7 +55,7 @@ _rows_reaction = np.array([REACTIONS_DATA[k] for k in REACTIONS])
 K_REF = _rows_reaction[:, 0]  # Reaction rate constants
 E_ACT = _rows_reaction[:, 1]  # Activation energy [J/mol]
 H_T_REF = _rows_reaction[:, 2]  # ΔHf_products - ΔHf_reactants [J/mol]
-KC_REF = 0.0109  # K_C of reaction 1 at T_REF [mol·dm⁻⁶·kg·s]
+KC_REF = 0.0109  # K_C of reaction 1 at T_REF [mol/dm³] (A + B <=> C + 2D, Δn = +1)
 
 # =====================================================================================
 

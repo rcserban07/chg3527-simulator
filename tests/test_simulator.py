@@ -57,10 +57,10 @@ def test_simulate_unknown_parameter_raises():
 
 
 def test_simulate_final_design():
-    """The final design runs, every step runs, and its profit matches the final-design study ($1,375.65M/yr)."""
+    """The final design runs, every step runs, and its profit matches the final-design study ($1,329.60M/yr; update after re-running final_design.py)."""
     design, result = simulate("design_2", FINAL_2)
     assert len(result.records) == len(design.steps)
-    assert evaluate(design)["profit"] == pytest.approx(1.37565e9, rel=1e-4)
+    assert evaluate(design)["profit"] == pytest.approx(1.32960e9, rel=1e-4)
 
 
 def test_simulate_design_3_runs():
