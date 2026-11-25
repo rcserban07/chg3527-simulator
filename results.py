@@ -229,22 +229,24 @@ def stream_table(result):
     return pd.DataFrame(rows)
 
 
-PARAM_UNITS = {  # units shown in the parameters sheet of export_design ("-" if not listed)
-    "F_A": "mol/s",
-    "E_inject": "mol/s",
-    "T_in": "K",
-    "T2_in": "K",
-    "T_inter": "K",
-    "P_in": "Pa",
-    "W": "kg",
-    "W1": "kg",
-    "W2": "kg",
-    "W_beds": "kg",
-    "nps": "in",
-    "nps1": "in",
-    "nps2": "in",
-    "D": "m",
-}
+PARAM_UNITS = (
+    {  # units shown in the parameters sheet of export_design ("-" if not listed)
+        "F_A": "mol/s",
+        "E_inject": "mol/s",
+        "T_in": "K",
+        "T2_in": "K",
+        "T_inter": "K",
+        "P_in": "Pa",
+        "W": "kg",
+        "W1": "kg",
+        "W2": "kg",
+        "W_beds": "kg",
+        "nps": "in",
+        "nps1": "in",
+        "nps2": "in",
+        "D": "m",
+    }
+)
 
 
 def _cell(v):

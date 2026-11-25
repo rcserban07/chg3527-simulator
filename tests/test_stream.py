@@ -1,7 +1,7 @@
 import pytest
 import numpy as np
 from stream import Stream, make_feed
-from units import iA, iB, iC, iD, iE, iF, iG, iI
+from units import iB, iC, iD, iE, iF, iG, iI
 
 
 def test_total_flow_rate(a_inert_feed):

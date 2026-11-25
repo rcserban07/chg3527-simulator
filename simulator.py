@@ -49,22 +49,33 @@ def prepare(design_name, params=None, feed_total=FEED_TOTAL, tube_length=TUBE_LE
         (unknown parameter names are rejected later, by the design function)
     """
     if design_name not in DESIGNS:
-        raise ValueError(f"Unknown design '{design_name}'. Must be one of {list(DESIGNS)}")
+        raise ValueError(
+            f"Unknown design '{design_name}'. Must be one of {list(DESIGNS)}"
+        )
     _, defaults = DESIGNS[design_name]
     p = dict(params or {})
     merged = {**defaults, **p}  # every value the design will use, to size it
 
     if "F_A" not in p:
         p["F_A"] = F_A_for_total(
-            merged["E_to_A"], merged["inert_fraction"], merged["B_to_A"], total=feed_total
+            merged["E_to_A"],
+            merged["inert_fraction"],
+            merged["B_to_A"],
+            total=feed_total,
         )
     if design_name == "design_1" and "n_tubes" not in p:
-        p["n_tubes"] = tubes_for_length(merged["W"], merged["nps"], merged["catalyst"], tube_length)
+        p["n_tubes"] = tubes_for_length(
+            merged["W"], merged["nps"], merged["catalyst"], tube_length
+        )
     if design_name == "design_2":
         if "n_tubes1" not in p:
-            p["n_tubes1"] = tubes_for_length(merged["W1"], merged["nps1"], merged["catalyst"], tube_length)
+            p["n_tubes1"] = tubes_for_length(
+                merged["W1"], merged["nps1"], merged["catalyst"], tube_length
+            )
         if "n_tubes2" not in p:
-            p["n_tubes2"] = tubes_for_length(merged["W2"], merged["nps2"], merged["catalyst"], tube_length)
+            p["n_tubes2"] = tubes_for_length(
+                merged["W2"], merged["nps2"], merged["catalyst"], tube_length
+            )
     return p
 
 

@@ -12,7 +12,13 @@ def test_tubes_for_length_rounds_up():
 
 def test_F_A_for_total_gives_total_feed():
     """The feed built with F_A_for_total has exactly the requested total flow."""
-    d = design_2({"F_A": F_A_for_total(1.2, 0.12, total=230.0), "E_to_A": 1.2, "inert_fraction": 0.12})
+    d = design_2(
+        {
+            "F_A": F_A_for_total(1.2, 0.12, total=230.0),
+            "E_to_A": 1.2,
+            "inert_fraction": 0.12,
+        }
+    )
     assert d.feed.F_T == pytest.approx(230.0)
 
 

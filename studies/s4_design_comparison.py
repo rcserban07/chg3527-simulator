@@ -86,16 +86,16 @@ cases = [
     ("Design 1", d1),
     ("Design 2", d2[~d2["separate_D"]]),
     ("Design 2 + D sep.", d2[d2["separate_D"]]),
-    ("Design 3", beds_by_rule(d3[~d3["separate_D"]])),  # bed count: stopping rule (0.5 %)
+    (
+        "Design 3",
+        beds_by_rule(d3[~d3["separate_D"]]),
+    ),  # bed count: stopping rule (0.5 %)
     ("Design 3 + D sep.", beds_by_rule(d3[d3["separate_D"]])),
 ]
 
 # best profit per bed count, to show the bed-count choice
 beds = (
-    d3[d3["feasible"]]
-    .groupby(["separate_D", "n_beds"])["profit"]
-    .max()
-    .reset_index()
+    d3[d3["feasible"]].groupby(["separate_D", "n_beds"])["profit"].max().reset_index()
 )
 beds["gain (%)"] = 100 * beds.groupby("separate_D")["profit"].pct_change()
 KEY = [

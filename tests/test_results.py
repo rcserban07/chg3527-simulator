@@ -17,7 +17,6 @@ from designs import design_1, design_2
 from constraints import check_constraints
 from flowsheet import run_flowsheet
 from stream import Stream
-from constants import SPECIES
 
 
 def test_sol_to_dataframe_shape_and_columns(feed):
@@ -208,4 +207,3 @@ def test_design_tables_match_workbook_sheets(d2_sep_run):
     """design_tables returns the six tables, in the order of the workbook sheets."""
     d, result = d2_sep_run
     assert list(design_tables(d, result)) == SHEETS
-

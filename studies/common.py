@@ -3,12 +3,7 @@ import matplotlib
 matplotlib.use("Agg")  # scripts only save files
 
 from pathlib import Path
-from designs import (
-    FEED_TOTAL,
-    TUBE_LENGTH,
-    tubes_for_length,
-    F_A_for_total,
-)  # noqa: F401 (re-exported for the studies)
+from designs import tubes_for_length, F_A_for_total  # studies import them from here too
 
 OUTPUTS = Path(__file__).resolve().parents[2] / "outputs"
 

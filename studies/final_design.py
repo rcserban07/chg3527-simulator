@@ -3,6 +3,7 @@ Final design: design 3 + D separation, refined from the best case of study 4 (BE
 stopping rule (stopping.py): each round tries each bed's catalyst x1.5, T_in -20 K and
 T_inter -20 K, and accepts the best step only if it raises the profit by more than 0.5 %.
 """
+
 import pandas as pd
 from studies.common import BEST_3, OUTPUTS
 from designs import design_3

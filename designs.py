@@ -3,7 +3,14 @@ from dataclasses import dataclass
 
 import numpy as np
 from stream import Stream, make_feed
-from constants import UTILITIES, SCHEDULE_40_ID, SPECIES, PBR_DIAMETERS, CATALYSTS, PBR_MAX_FEED
+from constants import (
+    UTILITIES,
+    SCHEDULE_40_ID,
+    SPECIES,
+    PBR_DIAMETERS,
+    CATALYSTS,
+    PBR_MAX_FEED,
+)
 
 
 @dataclass
