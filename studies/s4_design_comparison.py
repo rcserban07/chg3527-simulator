@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 from sweep import sweep, grid
 from designs import design_1, design_2, design_3
 from results import export_tables
+from stopping import beds_by_rule
 
 OUT = OUTPUTS / "s4_design_comparison"
 
@@ -37,7 +38,7 @@ for separate, total in [(False, 230.0), (True, 250.0)]:
         T2_in=[380, 420, 460],
         W1=[400, 800],
         W2=[600, 2000],
-        E_to_A=[1.2, 1.4, 1.6],
+        E_to_A=[1.0, 1.1, 1.2, 1.4, 1.6],
     ):
         p = {**FEED, **g, "nps2": 12, "separate_D": separate}
         p["F_A"] = F_A_for_total(
@@ -55,7 +56,7 @@ for separate, total in [(False, 240.0), (True, 250.0)]:
         D=[0.9, 1.2],
         T_in=[380, 420, 460, 500],
         T_inter=[400, 440, 480, 520],
-        E_to_A=[1.2, 1.4, 1.6],
+        E_to_A=[1.0, 1.1, 1.2, 1.4, 1.6],
     ):
         n = g.pop("n_beds")
         p = {**FEED, **g, "W_beds": tuple([2000.0] * n), "separate_D": separate}
@@ -85,9 +86,18 @@ cases = [
     ("Design 1", d1),
     ("Design 2", d2[~d2["separate_D"]]),
     ("Design 2 + D sep.", d2[d2["separate_D"]]),
-    ("Design 3", d3[~d3["separate_D"]]),
-    ("Design 3 + D sep.", d3[d3["separate_D"]]),
+    ("Design 3", beds_by_rule(d3[~d3["separate_D"]])),  # bed count: stopping rule (0.5 %)
+    ("Design 3 + D sep.", beds_by_rule(d3[d3["separate_D"]])),
 ]
+
+# best profit per bed count, to show the bed-count choice
+beds = (
+    d3[d3["feasible"]]
+    .groupby(["separate_D", "n_beds"])["profit"]
+    .max()
+    .reset_index()
+)
+beds["gain (%)"] = 100 * beds.groupby("separate_D")["profit"].pct_change()
 KEY = [
     "profit",
     "yield_F",
@@ -107,10 +117,17 @@ for name, df in cases:
 comparison = pd.DataFrame(rows)[["case"] + KEY]
 
 export_tables(
-    {"design_1": d1, "design_2": d2, "design_3": d3, "comparison": comparison},
+    {
+        "design_1": d1,
+        "design_2": d2,
+        "design_3": d3,
+        "beds": beds,
+        "comparison": comparison,
+    },
     OUT / "table.xlsx",
 )
 print(comparison.round(4).to_string())
+print(beds.round(3).to_string())
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4.5))
 

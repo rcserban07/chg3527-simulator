@@ -1,83 +1,61 @@
+"""
+Final design: design 3 + D separation, refined from the best case of study 4 (BEST_3) with the
+stopping rule (stopping.py): each round tries each bed's catalyst x1.5, T_in -20 K and
+T_inter -20 K, and accepts the best step only if it raises the profit by more than 0.5 %.
+"""
 import pandas as pd
-from studies.common import BEST_2, OUTPUTS, FINAL_2
-from designs import design_2
+from studies.common import BEST_3, OUTPUTS
+from designs import design_3
 from simulator import prepare
 from sweep import evaluate
+from stopping import stopping_rule
 from results import export_tables, plot_system_profile, export_design
 from flowsheet import run_flowsheet
 
-STEPS = [
-    ("W1", "catalyst"),
-    ("W2", "catalyst"),
-    ("T_in", "temperature"),
-    ("T2_in", "temperature"),
-]
-THRESHOLD = 0.005  # 0.5 %
-
-
-def step(p, key, kind):
-    """Copy of the design parameters p with one step applied: catalyst x1.5, or temperature -20 K."""
-    q = dict(p)
-    if kind == "catalyst":
-        q[key] = q[key] * 1.5
-    else:  # "temperature"
-        q[key] = q[key] - 20
-    return q
+OUT = OUTPUTS / "final_design"
+CATALYST_FACTOR = 1.5
+T_STEP = 20.0  # K
+T_MIN = 380.0  # K, same lower limit as study 4
 
 
 def build(p):
-    """Design 2 built from p, with F_A (total feed 250 mol/s) and the tube counts (3 m tubes) added by prepare()."""
-    return design_2(prepare("design_2", p))
+    """Design 3 built from p, with F_A (total feed 250 mol/s) added by prepare()."""
+    return design_3(prepare("design_3", p))
 
 
 def run(p):
-    """evaluate() row of design 2 built from p."""
+    """evaluate() row of design 3 built from p."""
     return evaluate(build(p))
 
 
-p = dict(BEST_2)
-base = run(p)["profit"]
-log = []
-round_number = 0
+def candidates(p):
+    """
+    Steps tried from p: each bed's catalyst x1.5 (one candidate per bed), T_in -20 K and
+    T_inter -20 K (only if they stay >= T_MIN). Returns a list of (label, new_params); never modifies p.
+    """
+    out = []
+    for i in range(len(p["W_beds"])):
+        W = list(p["W_beds"])  # a new list: p["W_beds"] is not changed
+        W[i] *= CATALYST_FACTOR
+        out.append((f"W bed {i + 1} -> {W[i]:.0f} kg", {**p, "W_beds": tuple(W)}))
+    for key in ("T_in", "T_inter"):
+        T = p[key] - T_STEP
+        if T >= T_MIN:
+            out.append((f"{key} -> {T:.0f} K", {**p, key: T}))
+    return out
 
-while True:
-    round_number += 1
-    best_gain, best_q, best_index = None, None, None
 
-    for key, kind in STEPS:
-        q = step(p, key, kind)
-        row = run(q)
-        if not row["feasible"]:
-            continue  # skip infeasible attempts
-        gain = (row["profit"] - base) / base
-        log.append(
-            {
-                "round": round_number,
-                "step": key,
-                "new value": q[key],
-                "profit": row["profit"],
-                "gain (%)": 100 * gain,
-                "accepted": False,
-            }
-        )
-        if best_gain is None or gain > best_gain:
-            best_gain, best_q = gain, q
-            best_index = len(log) - 1
+if __name__ == "__main__":
+    p, profit, log = stopping_rule(run, BEST_3, candidates)
 
-    if best_gain is None or best_gain <= THRESHOLD:
-        break  # no step is worth it: stop
-    log[best_index]["accepted"] = True
-    p = best_q  # accept the best step
-    base = run(p)["profit"]
+    export_tables({"stopping_rule": pd.DataFrame(log)}, OUT / "stopping_rule.xlsx")
+    print(pd.DataFrame(log).round(3).to_string())
+    print(f"Start (BEST_3): {run(BEST_3)['profit'] / 1e6:,.2f} M$/yr")
+    print(f"Final: {profit / 1e6:,.2f} M$/yr")
+    print("Final parameters (copy into FINAL_3 in common.py):")
+    print({k: p[k] for k in ("W_beds", "D", "T_in", "T_inter", "E_to_A")})
 
-export_tables(
-    {"stopping_rule": pd.DataFrame(log)},
-    OUTPUTS / "final_design" / "stopping_rule.xlsx",
-)
-print(pd.DataFrame(log).round(3))
-print("Final design:", {k: p[k] for k in ("W1", "W2", "T_in", "T2_in")}, "profit", base)
-
-final = build(FINAL_2)
-result = run_flowsheet(final.feed, final.steps)
-plot_system_profile(result, OUTPUTS / "final_design" / "profile.png")
-export_design(final, result, OUTPUTS / "final_design" / "final_design.xlsx")
+    final = build(p)
+    result = run_flowsheet(final.feed, final.steps)
+    plot_system_profile(result, OUT / "profile.png")
+    export_design(final, result, OUT / "final_design.xlsx")

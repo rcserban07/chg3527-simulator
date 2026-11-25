@@ -3,7 +3,12 @@ import matplotlib
 matplotlib.use("Agg")  # scripts only save files
 
 from pathlib import Path
-from designs import FEED_TOTAL, TUBE_LENGTH, tubes_for_length, F_A_for_total  # noqa: F401 (re-exported for the studies)
+from designs import (
+    FEED_TOTAL,
+    TUBE_LENGTH,
+    tubes_for_length,
+    F_A_for_total,
+)  # noqa: F401 (re-exported for the studies)
 
 OUTPUTS = Path(__file__).resolve().parents[2] / "outputs"
 
@@ -33,8 +38,8 @@ BEST_2 = {  # Design 2 + D separation, best case from study 4 (wide grids)
     "inert_fraction": 0.12,
     "catalyst": "b",
     "separate_D": True,
-    "T_in": 380.0,
-    "T2_in": 380.0,
+    "T_in": 420.0,
+    "T2_in": 460.0,
     "nps1": 12,
     "nps2": 12,
     "W1": 800.0,
@@ -42,7 +47,18 @@ BEST_2 = {  # Design 2 + D separation, best case from study 4 (wide grids)
     "coolant2": None,
 }
 
-FINAL_2 = {
-    **BEST_2,
-    "W2": 3000.0,
-}  # final design: BEST_2 + stopping rule (0.5 % threshold)
+BEST_3 = {  # Design 3 + D separation, best case from study 4 (3 beds: 4th bed < 0.5 %)
+    "E_to_A": 1.1,
+    "B_to_A": 1.0,
+    "inert_fraction": 0.12,
+    "catalyst": "b",
+    "separate_D": True,
+    "W_beds": (2000.0, 2000.0, 2000.0),
+    "D": 1.2,
+    "T_in": 380.0,
+    "T_inter": 400.0,
+}
+
+# final design: BEST_3 + stopping rule (0.5 %, final_design.py). No step was accepted
+# (best: bed 1 catalyst x1.5, +0.16 %), so the final design is BEST_3 itself.
+FINAL_3 = dict(BEST_3)

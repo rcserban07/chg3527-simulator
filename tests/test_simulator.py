@@ -2,7 +2,7 @@ import pytest
 from simulator import prepare, simulate
 from designs import tubes_for_length, F_A_for_total, design_2
 from sweep import evaluate
-from studies.common import FINAL_2
+from studies.common import FINAL_3
 
 
 def test_tubes_for_length_rounds_up():
@@ -57,10 +57,10 @@ def test_simulate_unknown_parameter_raises():
 
 
 def test_simulate_final_design():
-    """The final design runs, every step runs, and its profit matches the final-design study ($1,329.60M/yr; update after re-running final_design.py)."""
-    design, result = simulate("design_2", FINAL_2)
+    """The final design (design 3) runs, every step runs, and its profit matches the final-design study ($1,388.75M/yr)."""
+    design, result = simulate("design_3", FINAL_3)
     assert len(result.records) == len(design.steps)
-    assert evaluate(design)["profit"] == pytest.approx(1.32960e9, rel=1e-4)
+    assert evaluate(design)["profit"] == pytest.approx(1.38875e9, rel=1e-4)
 
 
 def test_simulate_design_3_runs():
