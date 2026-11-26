@@ -28,9 +28,18 @@ def test_constraints_inert_fraction_at_feed(flowsheet_test_run, feed):
     assert checks["inert_fraction"]["ok"]
 
 
-def test_constraints_max_T_at_limit_passes(flowsheet_test_run, feed):
+def test_constraints_max_T_at_limit_fails(flowsheet_test_run, feed):
+    """The adiabatic test bed reaches 650 K and stops there: the catalyst deactivates, so max_T fails."""
     checks = check_constraints(flowsheet_test_run, feed)
     assert checks["max_T"]["value"] == pytest.approx(650)
+    assert not checks["max_T"]["ok"]
+
+
+def test_constraints_max_T_below_limit_passes(feed, pbr_settings):
+    """A 10 kg bed ends before reaching 650 K (see test_pbr_before_reaching_catalyst_limit): max_T passes."""
+    run = run_flowsheet(feed, [("pbr", {**pbr_settings, "W": 10})])
+    checks = check_constraints(run, feed)
+    assert checks["max_T"]["value"] < 650
     assert checks["max_T"]["ok"]
 
 

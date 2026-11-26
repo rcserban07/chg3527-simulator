@@ -36,6 +36,8 @@ def check_constraints(result, feed, n_trains=1):
     Notes:
         - C fraction is measured at the outlet of the last packed bed (separators don't count)
         - inert fraction is measured at the feed only
+        - max_T fails if any bed reaches T_MAX_CATALYST: pbr() stops the bed there (the catalyst
+          deactivates), so a bed that hits the limit is infeasible even though its maximum is exactly 650 K
     """
 
     checks = {}
@@ -60,13 +62,17 @@ def check_constraints(result, feed, n_trains=1):
     # =====================================================================================
 
     max_T_reached = 0.0
+    any_bed_hit_limit = False
     for record in result.records:
         if record["name"] == "pbr":
             # the exact 650 K stopping point is only in the outlet stream, not in sol.y
             bed_max = max(record["info"]["sol"].y[8].max(), record["outlet"].T)
             max_T_reached = max(max_T_reached, bed_max)
+            any_bed_hit_limit = any_bed_hit_limit or record["info"]["hit_limit"]
     checks["max_T"] = _check(
-        max_T_reached, T_MAX_CATALYST, max_T_reached <= T_MAX_CATALYST + 1e-6
+        max_T_reached,
+        T_MAX_CATALYST,
+        not any_bed_hit_limit and max_T_reached <= T_MAX_CATALYST,
     )
 
     # =====================================================================================
